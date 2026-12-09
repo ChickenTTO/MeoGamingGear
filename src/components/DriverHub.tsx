@@ -106,7 +106,7 @@ export function DriverHub() {
   return (
     <section
       id="driver"
-      className="relative w-full bg-black/30 border-y border-steel/45 py-90 sm:py-[112px]"
+      className="relative w-full bg-black/48 border-y border-steel/45 py-90 sm:py-[112px]"
     >
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
         {/* Section Header */}
@@ -117,26 +117,26 @@ export function DriverHub() {
           transition={REVEAL_TRANSITION}
           className="mb-32 flex flex-col gap-20 lg:flex-row lg:items-end lg:justify-between"
         >
-          <div className="max-w-[700px]">
-            <p className="text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-copper-new uppercase">
+          <div className="galaxy-header-scrim max-w-[700px]">
+            <p className="galaxy-text-shadow text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-copper-new uppercase">
               {copy.kicker}
             </p>
             <h2 className="rgb-text-flow mt-10 font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.12] tracking-[-0.4px]">
               {copy.title}
             </h2>
-            <p className="mt-12 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-ash">
+            <p className="galaxy-text-shadow mt-12 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-porcelain/85">
               {copy.subtitle}
             </p>
           </div>
 
-          {/* Device Selector Search Input (980px radius, rgba(255,255,255,0.04) fill, 1px #6e6e73 border) */}
+          {/* Device Selector Search Input (high-contrast frosted obsidian over Galaxy) */}
           <div className="w-full lg:max-w-[380px]">
             <label htmlFor="driver-search" className="sr-only">
               {copy.searchSrLabel}
             </label>
             <div className="relative flex items-center">
               <Search
-                className="pointer-events-none absolute left-20 h-[16px] w-[16px] text-ash"
+                className="pointer-events-none absolute left-20 h-[16px] w-[16px] text-[#b4b4be]"
                 strokeWidth={1.5}
               />
               <input
@@ -145,7 +145,7 @@ export function DriverHub() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={copy.searchPlaceholder}
-                className="w-full rounded-full-3 bg-white/[0.04] border border-slate pl-[46px] pr-[42px] py-12 text-body text-porcelain placeholder:text-ash transition-colors focus:border-apple-blue focus:outline-1 focus:outline-apple-blue focus:outline-offset-1"
+                className="w-full rounded-full-3 bg-obsidian/88 backdrop-blur-md border border-slate pl-[46px] pr-[42px] py-12 text-body text-porcelain placeholder:text-[#a8a8b2] transition-colors focus:border-apple-blue focus:outline-1 focus:outline-apple-blue focus:outline-offset-1"
               />
               {isSearching && (
                 <button
@@ -240,7 +240,7 @@ export function DriverHub() {
                   >
                     <TiltCard
                       maxTilt={6.5}
-                      className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel p-24"
+                      className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/90 backdrop-blur-xl border border-steel p-24"
                     >
                       <div>
                         {/* Top Row: Kicker + Clickable Quick Download / Open Icon */}
@@ -284,14 +284,14 @@ export function DriverHub() {
                         </div>
 
                         {/* Description */}
-                        <p className="mt-14 text-body font-normal leading-[1.5] tracking-body text-ash">
+                        <p className="mt-14 text-body font-normal leading-[1.5] tracking-body text-[#bcbcc6]">
                           {en?.description ?? entry.description}
                         </p>
                       </div>
 
                       {/* Footer: File Info + Direct Download / Guide Links */}
                       <div className="mt-20 border-t border-steel/70 pt-16">
-                        <p className="text-utility-nav font-normal text-slate tabular-spec truncate">
+                        <p className="text-utility-nav font-normal text-[#9e9ea8] tabular-spec truncate">
                           {en?.fileMeta ?? entry.fileMeta}
                         </p>
 
@@ -363,13 +363,13 @@ export function DriverHub() {
         )}
 
         {/* Bottom Support Bar: Full Drive Archive + Setup Assistance */}
-        <div className="mt-32 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-16 rounded-2xl bg-obsidian/80 backdrop-blur-md border border-steel px-24 py-16">
+        <div className="mt-32 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-16 rounded-2xl bg-obsidian/90 backdrop-blur-xl border border-steel px-24 py-16">
           <div className="flex items-center gap-12">
             <FolderOpen
               className="h-[20px] w-[20px] shrink-0 text-porcelain"
               strokeWidth={1.5}
             />
-            <p className="text-body text-ash">
+            <p className="text-body text-[#bcbcc6]">
               {copy.footerPrefix}{" "}
               <span className="text-porcelain font-medium">
                 {copy.footerFolderName}

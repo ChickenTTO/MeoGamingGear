@@ -52,7 +52,7 @@ export function StorefrontAndFooter() {
           >
             <TiltCard
               maxTilt={3.5}
-              className="rgb-hover-card group rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel p-24 sm:p-48"
+              className="rgb-hover-card group rounded-3xl bg-[#141417]/88 backdrop-blur-xl border border-steel p-24 sm:p-48"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-32 items-center">
                 {/* Official Brand Logo (logo.png) inside Obsidian 28px frame */}
@@ -79,7 +79,7 @@ export function StorefrontAndFooter() {
                     {copy.slogan}
                   </h2>
 
-                  <p className="mt-14 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-ash max-w-[560px] mx-auto lg:mx-0">
+                  <p className="mt-14 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-[#c4c4ce] max-w-[560px] mx-auto lg:mx-0">
                     {copy.shopIntro}
                   </p>
 
@@ -97,7 +97,7 @@ export function StorefrontAndFooter() {
                       href={BRAND_INFO.channels.zalo}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-transparent px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain tabular-spec"
+                      className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-obsidian/75 backdrop-blur-md px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain tabular-spec hover:bg-obsidian/90"
                     >
                       {copy.zaloHotlineLabel}: {BRAND_INFO.hotlineDisplay}
                     </a>
@@ -128,7 +128,7 @@ export function StorefrontAndFooter() {
                 >
                   <TiltCard
                     maxTilt={7}
-                    className="rgb-hover-card group h-full rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel"
+                    className="rgb-hover-card group h-full rounded-3xl bg-[#141417]/88 backdrop-blur-xl border border-steel"
                   >
                     <a
                       href={channel.url}
@@ -143,7 +143,7 @@ export function StorefrontAndFooter() {
                           </div>
                         </div>
 
-                        <p className="mt-20 text-[11px] font-semibold leading-[15px] tracking-[0.02em] text-ash uppercase">
+                        <p className="mt-20 text-[11px] font-semibold leading-[15px] tracking-[0.02em] text-[#b4b4be] uppercase">
                           {en?.badgeText ?? channel.badgeText}
                         </p>
 
@@ -151,11 +151,11 @@ export function StorefrontAndFooter() {
                           {channel.name}
                         </h3>
 
-                        <p className="mt-4 text-body-strong font-medium text-porcelain/85 tabular-spec break-all">
+                        <p className="mt-4 text-body-strong font-medium text-porcelain/90 tabular-spec break-all">
                           {channel.handle}
                         </p>
 
-                        <p className="mt-10 text-body font-normal leading-[1.45] tracking-body text-ash">
+                        <p className="mt-10 text-body font-normal leading-[1.45] tracking-body text-[#c2c2cc]">
                           {en?.description ?? channel.description}
                         </p>
                       </div>
@@ -178,10 +178,10 @@ export function StorefrontAndFooter() {
         </div>
       </section>
 
-      {/* Clean Translucent Obsidian Footer */}
+      {/* Clean High-Contrast Frosted Obsidian Footer */}
       <footer
         id="lien-he"
-        className="w-full bg-obsidian/70 backdrop-blur-md border-t border-steel/70 pt-48 pb-[96px] sm:pb-48"
+        className="w-full bg-obsidian/90 backdrop-blur-xl border-t border-steel/80 pt-48 pb-[96px] sm:pb-[88px]"
       >
         <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-32 pb-32 border-b border-steel/70">
@@ -193,20 +193,20 @@ export function StorefrontAndFooter() {
               <p className="rgb-text-flow mt-10 inline-block font-sf-pro-display text-[20px] font-semibold">
                 {copy.slogan}
               </p>
-              <p className="mt-10 max-w-[380px] text-body font-normal leading-[1.5] text-ash">
+              <p className="mt-10 max-w-[380px] text-body font-normal leading-[1.5] text-[#bcbcc6]">
                 {copy.footerDescription}
               </p>
             </div>
 
             {/* Column 2: Contact Info */}
             <div className="md:col-span-4">
-              <p className="text-utility-nav font-semibold uppercase tracking-utility-nav text-ash">
+              <p className="text-utility-nav font-semibold uppercase tracking-utility-nav text-[#b4b4be]">
                 {copy.contactHeading}
               </p>
               <ul className="mt-14 flex flex-col gap-12">
-                <li className="flex items-start gap-10 text-body text-porcelain/90">
+                <li className="flex items-start gap-10 text-body text-porcelain/95">
                   <MapPin
-                    className="mt-[2px] h-[16px] w-[16px] shrink-0 text-ash"
+                    className="mt-[2px] h-[16px] w-[16px] shrink-0 text-[#b4b4be]"
                     strokeWidth={1.5}
                   />
                   <span>{BRAND_INFO.address}</span>
@@ -214,10 +214,10 @@ export function StorefrontAndFooter() {
                 <li>
                   <a
                     href={BRAND_INFO.hotlineTel}
-                    className="inline-flex items-center gap-10 text-body text-porcelain/90 hover:text-electric-link transition-colors tabular-spec"
+                    className="inline-flex items-center gap-10 text-body text-porcelain/95 hover:text-electric-link transition-colors tabular-spec"
                   >
                     <Phone
-                      className="h-[16px] w-[16px] shrink-0 text-ash"
+                      className="h-[16px] w-[16px] shrink-0 text-[#b4b4be]"
                       strokeWidth={1.5}
                     />
                     <span>
@@ -228,10 +228,10 @@ export function StorefrontAndFooter() {
                 <li>
                   <a
                     href={BRAND_INFO.emailHref}
-                    className="inline-flex items-center gap-10 text-body text-porcelain/90 hover:text-electric-link transition-colors break-all"
+                    className="inline-flex items-center gap-10 text-body text-porcelain/95 hover:text-electric-link transition-colors break-all"
                   >
                     <Mail
-                      className="h-[16px] w-[16px] shrink-0 text-ash"
+                      className="h-[16px] w-[16px] shrink-0 text-[#b4b4be]"
                       strokeWidth={1.5}
                     />
                     <span>{BRAND_INFO.email}</span>
@@ -242,7 +242,7 @@ export function StorefrontAndFooter() {
 
             {/* Column 3: Official Links */}
             <div className="md:col-span-3">
-              <p className="text-utility-nav font-semibold uppercase tracking-utility-nav text-ash">
+              <p className="text-utility-nav font-semibold uppercase tracking-utility-nav text-[#b4b4be]">
                 {copy.channelsHeading}
               </p>
               <ul className="mt-14 flex flex-col gap-10">
@@ -252,10 +252,10 @@ export function StorefrontAndFooter() {
                       href={channel.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-6 text-body text-ash transition-colors hover:text-electric-link"
+                      className="inline-flex items-center gap-6 text-body text-[#c4c4ce] transition-colors hover:text-electric-link"
                     >
                       <span>{channel.name}</span>
-                      <span className="text-utility-nav text-slate">
+                      <span className="text-utility-nav text-[#9898a2]">
                         ({channel.handle})
                       </span>
                     </a>
@@ -266,7 +266,7 @@ export function StorefrontAndFooter() {
           </div>
 
           {/* Bottom Legal / Copyright Bar */}
-          <div className="pt-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-10 text-utility-nav text-slate">
+          <div className="pt-20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-10 text-utility-nav text-[#9e9ea8]">
             <p>
               © {BRAND_INFO.name}. {copy.rights}
             </p>

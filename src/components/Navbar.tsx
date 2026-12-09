@@ -31,7 +31,7 @@ export function Navbar() {
   ] as const;
 
   return (
-    <header className="sticky top-0 z-50 h-[44px] w-full bg-obsidian/65 backdrop-blur-[16px] border-b border-[#282828]/80">
+    <header className="sticky top-0 z-50 h-[44px] w-full bg-obsidian/84 backdrop-blur-[18px] border-b border-[#282828]/90">
       <nav
         aria-label={copy.ariaLabel}
         className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-16 sm:px-24 gap-8"
@@ -58,7 +58,7 @@ export function Navbar() {
             <li key={link.href}>
               <a
                 href={link.href}
-                className="rgb-hover-link text-utility-nav font-normal leading-utility-nav tracking-utility-nav text-white/80 transition-colors duration-200 hover:text-porcelain rounded-lg py-6 whitespace-nowrap"
+                className="rgb-hover-link text-utility-nav font-normal leading-utility-nav tracking-utility-nav text-porcelain/90 transition-colors duration-200 hover:text-white rounded-lg py-6 whitespace-nowrap"
               >
                 {link.label}
               </a>

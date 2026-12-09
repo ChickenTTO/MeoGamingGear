@@ -14,7 +14,7 @@
   --color-apple-blue: #0071e3;
   --color-electric-link: #2997ff;
   --color-cobalt-link: #0066cc;
-  --color-copper-new: #b64400;
+  --color-copper-new: #e67a35;
   --color-optical-yellow: #ffd500;
 
   /* Typography — Scale */
@@ -90,7 +90,7 @@
   --color-apple-blue: #0071e3;
   --color-electric-link: #2997ff;
   --color-cobalt-link: #0066cc;
-  --color-copper-new: #b64400;
+  --color-copper-new: #e67a35;
   --color-optical-yellow: #ffd500;
 
   /* Typography */
@@ -488,7 +488,38 @@
   color: transparent;
   -webkit-text-fill-color: transparent;
   padding-block: 0.06em;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 26px rgba(0, 0, 0, 0.85));
   animation: rgb-text-drift 9s linear infinite;
+}
+
+/* Crisp dark legibility halo for free-floating text over the live 3D Galaxy */
+.galaxy-text-shadow {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.98),
+    0 2px 14px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(0, 0, 0, 0.88);
+}
+
+/* Soft feathered dark cushion behind floating section titles over bright stars */
+.galaxy-header-scrim {
+  position: relative;
+  isolation: isolate;
+}
+
+.galaxy-header-scrim::before {
+  content: "";
+  position: absolute;
+  inset: -24px -32px;
+  border-radius: 36px;
+  background: radial-gradient(
+    ellipse 85% 80% at 50% 50%,
+    rgba(2, 2, 7, 0.72) 0%,
+    rgba(2, 2, 7, 0.44) 55%,
+    rgba(2, 2, 7, 0) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -8,7 +8,7 @@ interface HardwareVisualProps {
   image: string;
   hasLocalImage: boolean;
   silhouette: HardwareSilhouetteType;
-  variant?: "hero" | "card" | "modal";
+  variant?: "hero" | "highlight" | "card" | "modal";
   priority?: boolean;
 }
 
@@ -202,8 +202,10 @@ function KeyboardHeFlagshipSvg({ isHero }: { isHero: boolean }) {
 
 function KeyboardCompactSvg({
   variant,
+  isLarge = false,
 }: {
   variant: "75-f" | "75-s" | "he-68" | "he-75";
+  isLarge?: boolean;
 }) {
   const is68 = variant === "he-68";
   const isHe = variant === "he-68" || variant === "he-75";
@@ -221,7 +223,7 @@ function KeyboardCompactSvg({
   return (
     <svg
       viewBox="0 0 600 340"
-      className="w-full h-full max-w-[350px]"
+      className={isLarge ? "w-full h-full max-w-[680px]" : "w-full h-full max-w-[350px]"}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
@@ -382,13 +384,19 @@ function KeyboardCompactSvg({
   );
 }
 
-function GamingMouseSvg({ variant }: { variant: "ergo-pro" | "symm" }) {
+function GamingMouseSvg({
+  variant,
+  isLarge = false,
+}: {
+  variant: "ergo-pro" | "symm";
+  isLarge?: boolean;
+}) {
   const isPro = variant === "ergo-pro";
 
   return (
     <svg
       viewBox="0 0 600 340"
-      className="w-full h-full max-w-[340px]"
+      className={isLarge ? "w-full h-full max-w-[560px]" : "w-full h-full max-w-[340px]"}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
@@ -465,13 +473,19 @@ function GamingMouseSvg({ variant }: { variant: "ergo-pro" | "symm" }) {
   );
 }
 
-function GamingHeadsetSvg({ variant }: { variant: "studio" | "pro" }) {
+function GamingHeadsetSvg({
+  variant,
+  isLarge = false,
+}: {
+  variant: "studio" | "pro";
+  isLarge?: boolean;
+}) {
   const isPro = variant === "pro";
 
   return (
     <svg
       viewBox="0 0 600 340"
-      className="w-full h-full max-w-[340px]"
+      className={isLarge ? "w-full h-full max-w-[560px]" : "w-full h-full max-w-[340px]"}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
@@ -535,20 +549,29 @@ export function HardwareVisual({
   variant = "card",
   priority = false,
 }: HardwareVisualProps) {
+  const isLarge = variant === "hero" || variant === "highlight";
+
   if (hasLocalImage) {
+    const imgClasses =
+      variant === "highlight"
+        ? "object-contain scale-[1.46] transition-transform duration-500 ease-out group-hover:scale-[1.52]"
+        : variant === "card"
+          ? "object-contain scale-[1.16] transition-transform duration-500 ease-out group-hover:scale-[1.2]"
+          : "object-contain p-4 transition-transform duration-500 ease-out group-hover:scale-[1.03]";
+
     return (
-      <div className="relative w-full h-full flex items-center justify-center bg-obsidian">
+      <div className="relative w-full h-full flex items-center justify-center bg-obsidian overflow-hidden">
         <Image
           src={image}
           alt={name}
           fill
           priority={priority}
           sizes={
-            variant === "hero"
+            isLarge
               ? "(max-width: 768px) 100vw, 960px"
-              : "(max-width: 768px) 100vw, 400px"
+              : "(max-width: 768px) 100vw, 440px"
           }
-          className="object-contain p-16 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          className={imgClasses}
         />
       </div>
     );
@@ -557,16 +580,32 @@ export function HardwareVisual({
   return (
     <div className="relative w-full h-full flex items-center justify-center bg-obsidian select-none">
       {silhouette === "keyboard-he-flagship" && (
-        <KeyboardHeFlagshipSvg isHero={variant === "hero"} />
+        <KeyboardHeFlagshipSvg isHero={isLarge} />
       )}
-      {silhouette === "keyboard-75-f" && <KeyboardCompactSvg variant="75-f" />}
-      {silhouette === "keyboard-75-s" && <KeyboardCompactSvg variant="75-s" />}
-      {silhouette === "keyboard-he-68" && <KeyboardCompactSvg variant="he-68" />}
-      {silhouette === "keyboard-he-75" && <KeyboardCompactSvg variant="he-75" />}
-      {silhouette === "mouse-ergo-pro" && <GamingMouseSvg variant="ergo-pro" />}
-      {silhouette === "mouse-symm" && <GamingMouseSvg variant="symm" />}
-      {silhouette === "headset-studio" && <GamingHeadsetSvg variant="studio" />}
-      {silhouette === "headset-pro" && <GamingHeadsetSvg variant="pro" />}
+      {silhouette === "keyboard-75-f" && (
+        <KeyboardCompactSvg variant="75-f" isLarge={isLarge} />
+      )}
+      {silhouette === "keyboard-75-s" && (
+        <KeyboardCompactSvg variant="75-s" isLarge={isLarge} />
+      )}
+      {silhouette === "keyboard-he-68" && (
+        <KeyboardCompactSvg variant="he-68" isLarge={isLarge} />
+      )}
+      {silhouette === "keyboard-he-75" && (
+        <KeyboardCompactSvg variant="he-75" isLarge={isLarge} />
+      )}
+      {silhouette === "mouse-ergo-pro" && (
+        <GamingMouseSvg variant="ergo-pro" isLarge={isLarge} />
+      )}
+      {silhouette === "mouse-symm" && (
+        <GamingMouseSvg variant="symm" isLarge={isLarge} />
+      )}
+      {silhouette === "headset-studio" && (
+        <GamingHeadsetSvg variant="studio" isLarge={isLarge} />
+      )}
+      {silhouette === "headset-pro" && (
+        <GamingHeadsetSvg variant="pro" isLarge={isLarge} />
+      )}
     </div>
   );
 }

@@ -140,6 +140,22 @@ export const UI_COPY = {
       ariaLabel: "Quay lại đầu trang",
       tooltip: "Lên đầu trang",
     },
+    galaxyExplorer: {
+      launchLabel: "Galaxy 3D",
+      launchAria: "Mở chế độ khám phá mô hình Galaxy 3D toàn màn hình",
+      hudTitle: "MÈO GALAXY",
+      hudHint: "Kéo để xoay 360° · Cuộn để phóng to / thu nhỏ · ESC để quay lại",
+      exitLabel: "Quay lại trang",
+      exitAria: "Thoát chế độ khám phá Galaxy 3D",
+      pauseAria: "Tạm dừng chuyển động thiên hà",
+      resumeAria: "Tiếp tục chuyển động thiên hà",
+      presets: {
+        overview: "Toàn cảnh",
+        blackhole: "Lỗ đen",
+        planet: "Hành tinh vòng",
+        arm: "Cánh xoắn ốc",
+      },
+    },
   },
   en: {
     nav: {
@@ -244,6 +260,22 @@ export const UI_COPY = {
     scrollTop: {
       ariaLabel: "Back to top",
       tooltip: "Back to top",
+    },
+    galaxyExplorer: {
+      launchLabel: "3D Galaxy",
+      launchAria: "Open full-screen interactive 3D Galaxy model explorer",
+      hudTitle: "MÈO GALAXY",
+      hudHint: "Drag to orbit 360° · Scroll to zoom · Press ESC to return",
+      exitLabel: "Back to Store",
+      exitAria: "Exit 3D Galaxy explorer mode",
+      pauseAria: "Pause galaxy motion",
+      resumeAria: "Resume galaxy motion",
+      presets: {
+        overview: "Overview",
+        blackhole: "Black Hole",
+        planet: "Ringed Giant",
+        arm: "Spiral Arm",
+      },
     },
   },
 } as const;

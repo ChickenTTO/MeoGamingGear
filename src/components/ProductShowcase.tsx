@@ -47,7 +47,7 @@ export function ProductShowcase({
   return (
     <section
       id="san-pham"
-      className="relative w-full bg-black/25 py-90 sm:py-[112px]"
+      className="relative w-full bg-black/42 py-90 sm:py-[112px]"
     >
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
         {/* Section Heading */}
@@ -56,15 +56,15 @@ export function ProductShowcase({
           whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT_ONCE}
           transition={REVEAL_TRANSITION}
-          className="mb-32 sm:mb-48 max-w-[720px]"
+          className="galaxy-header-scrim mb-32 sm:mb-48 max-w-[720px]"
         >
-          <p className="text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-ash uppercase">
+          <p className="galaxy-text-shadow text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-[#c4c4ce] uppercase">
             {copy.kicker}
           </p>
           <h2 className="rgb-text-flow mt-10 font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.12] tracking-[-0.4px]">
             {copy.title}
           </h2>
-          <p className="mt-12 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-ash">
+          <p className="galaxy-text-shadow mt-12 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-porcelain/85">
             {copy.subtitle}
           </p>
         </motion.div>
@@ -147,7 +147,7 @@ export function ProductShowcase({
                 >
                   <TiltCard
                     maxTilt={7}
-                    className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel p-24"
+                    className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/90 backdrop-blur-xl border border-steel p-24"
                   >
                     {/* Layer 1: Text-only Status / Category Label */}
                     <div>
@@ -204,7 +204,7 @@ export function ProductShowcase({
                             {product.name}
                           </button>
                         </h3>
-                        <p className="mt-6 text-body font-normal leading-body tracking-body text-ash line-clamp-1">
+                        <p className="mt-6 text-body font-normal leading-body tracking-body text-[#b4b4be] line-clamp-1">
                           {shortSummary}
                         </p>
                       </div>
@@ -213,7 +213,7 @@ export function ProductShowcase({
                     {/* Layer 4: Tabular VND Price + 2 Compact Buttons */}
                     <div className="mt-20 border-t border-steel/70 pt-16">
                       <div className="flex items-baseline justify-between gap-8">
-                        <span className="text-utility-nav font-normal text-ash">
+                        <span className="text-utility-nav font-normal text-[#b4b4be]">
                           {copy.priceLabel}
                         </span>
                         <span className="text-body-strong font-semibold leading-body-strong tracking-body-strong text-porcelain tabular-price">
@@ -226,7 +226,7 @@ export function ProductShowcase({
                         <button
                           type="button"
                           onClick={() => onQuickView(product)}
-                          className="rgb-hover-pill inline-flex flex-1 items-center justify-center rounded-full-5 border border-slate bg-transparent px-14 py-7 text-utility-nav font-normal leading-[16px] tracking-utility-nav text-porcelain cursor-pointer"
+                          className="rgb-hover-pill inline-flex flex-1 items-center justify-center rounded-full-5 border border-slate bg-obsidian/75 px-14 py-7 text-utility-nav font-normal leading-[16px] tracking-utility-nav text-porcelain cursor-pointer hover:bg-obsidian/90"
                         >
                           {copy.quickView}
                         </button>

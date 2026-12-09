@@ -35,9 +35,9 @@ export function TrustPillars() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT_ONCE}
           transition={REVEAL_TRANSITION}
-          className="mb-32 sm:mb-48 max-w-[680px]"
+          className="galaxy-header-scrim mb-32 sm:mb-48 max-w-[680px]"
         >
-          <p className="text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-ash uppercase">
+          <p className="galaxy-text-shadow text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-[#c4c4ce] uppercase">
             {copy.kicker}
           </p>
           <h2 className="rgb-text-flow mt-10 font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.12] tracking-[-0.4px]">
@@ -65,14 +65,14 @@ export function TrustPillars() {
               >
                 <TiltCard
                   maxTilt={6}
-                  className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel p-28 sm:p-32"
+                  className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-[#141417]/88 backdrop-blur-xl border border-steel p-28 sm:p-32"
                 >
                   <div>
                     <div className="tilt-pop-md rgb-icon-box inline-flex h-[48px] w-[48px] items-center justify-center rounded-2xl bg-obsidian border border-steel">
                       <PillarIcon icon={pillar.icon} />
                     </div>
 
-                    <p className="mt-24 text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-ash uppercase">
+                    <p className="mt-24 text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-[#b8b8c2] uppercase">
                       {en?.kicker ?? pillar.kicker}
                     </p>
 
@@ -80,7 +80,7 @@ export function TrustPillars() {
                       {en?.title ?? pillar.title}
                     </h3>
 
-                    <p className="mt-12 text-[15px] font-normal leading-[1.55] tracking-body text-ash">
+                    <p className="mt-12 text-[15px] font-normal leading-[1.55] tracking-body text-[#c4c4ce]">
                       {en?.description ?? pillar.description}
                     </p>
                   </div>

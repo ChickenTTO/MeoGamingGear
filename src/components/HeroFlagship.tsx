@@ -38,25 +38,27 @@ export function HeroFlagship({
       className="relative w-full bg-transparent pt-[42px] pb-[56px] sm:pt-[56px] sm:pb-[76px] overflow-hidden"
     >
       <div className="mx-auto flex max-w-[1160px] flex-col items-center px-16 sm:px-24 text-center">
-        {/* Display Statement — Courgette display with gentle continuous RGB flow */}
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.72, ease: APPLE_EASE }}
-          className="rgb-text-flow max-w-[1040px] px-8 font-cursive-display text-[44px] sm:text-[64px] lg:text-[82px] font-normal leading-[1.18] tracking-normal"
-        >
-          {copy.displayStatement}
-        </motion.h1>
+        {/* Display Statement + Subtitle inside a seamless feathered dark readability cushion */}
+        <div className="galaxy-header-scrim flex flex-col items-center">
+          <motion.h1
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.72, ease: APPLE_EASE }}
+            className="rgb-text-flow max-w-[1040px] px-8 font-cursive-display text-[44px] sm:text-[64px] lg:text-[82px] font-normal leading-[1.18] tracking-normal"
+          >
+            {copy.displayStatement}
+          </motion.h1>
 
-        {/* Subtitle — Crisp Porcelain/85 with subtle dark legibility halo over 3D Galaxy */}
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.72, delay: 0.08, ease: APPLE_EASE }}
-          className="mt-14 max-w-[660px] text-[15px] sm:text-[18px] font-normal leading-[1.47] tracking-[-0.2px] text-porcelain/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.95),0_0_28px_rgba(0,0,0,0.85)]"
-        >
-          {copy.subtitle}
-        </motion.p>
+          {/* Subtitle — Crisp Porcelain/95 with strong legibility halo over 3D Galaxy */}
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.72, delay: 0.08, ease: APPLE_EASE }}
+            className="galaxy-text-shadow mt-14 max-w-[660px] text-[15px] sm:text-[18px] font-normal leading-[1.47] tracking-[-0.2px] text-porcelain/95"
+          >
+            {copy.subtitle}
+          </motion.p>
+        </div>
 
         {/* Interactive Seamless 3D Orbit ATK RS7 Air Hardware Showcase Stage with 3D Scroll Depth */}
         <motion.div
@@ -95,7 +97,7 @@ export function HeroFlagship({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.22, ease: APPLE_EASE }}
-          className="mt-14 inline-flex items-center justify-center gap-8 rounded-full-5 bg-black/70 border border-teal-400/25 backdrop-blur-md px-16 py-[6px] text-[12px] sm:text-[13px] font-medium text-porcelain/90"
+          className="mt-14 inline-flex items-center justify-center gap-8 rounded-full-5 bg-obsidian/85 border border-teal-400/30 backdrop-blur-md px-16 py-[6px] text-[12px] sm:text-[13px] font-medium text-porcelain"
         >
           <MoveHorizontal
             className="h-[15px] w-[15px] shrink-0 text-[#2dd4bf]"
@@ -112,8 +114,8 @@ export function HeroFlagship({
           transition={{ duration: 0.7, delay: 0.28, ease: APPLE_EASE }}
           className="mt-20 flex flex-wrap items-center justify-center gap-12"
         >
-          {/* Dark Pricing Capsule (rgba(66,66,69,0.72), 36px radius, tabular-nums) */}
-          <div className="inline-flex items-center justify-center rounded-3xl-3 bg-[rgba(66,66,69,0.72)] px-20 py-10 text-body font-medium leading-[20px] tracking-body text-[rgba(255,255,255,0.85)] tabular-price">
+          {/* Dark Pricing Capsule (36px radius, tabular-nums, high-contrast glass over Galaxy) */}
+          <div className="inline-flex items-center justify-center rounded-3xl-3 bg-[#1c1c1f]/88 backdrop-blur-md border border-white/15 px-20 py-10 text-body font-medium leading-[20px] tracking-body text-porcelain tabular-price">
             {copy.priceLabel}
           </div>
 
@@ -132,7 +134,7 @@ export function HeroFlagship({
             href={flagshipProduct.tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-transparent px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain transition-colors duration-200"
+            className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-obsidian/78 backdrop-blur-md px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain transition-colors duration-200 hover:bg-obsidian/92"
           >
             {copy.tiktokShop}
           </a>
@@ -142,7 +144,7 @@ export function HeroFlagship({
             href={BRAND_INFO.channels.zalo}
             target="_blank"
             rel="noopener noreferrer"
-            className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-transparent px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain transition-colors duration-200"
+            className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-obsidian/78 backdrop-blur-md px-20 py-10 text-body font-normal leading-[20px] tracking-utility-nav text-porcelain transition-colors duration-200 hover:bg-obsidian/92"
           >
             {copy.zaloConsult}
           </a>

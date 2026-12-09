@@ -243,29 +243,29 @@ export function ProductHighlightsCarousel({
       ref={sectionRef}
       id="diem-noi-bat"
       aria-label={copy.sectionAria}
-      className="relative w-full bg-black/35 backdrop-blur-[2px] border-y border-steel/45 py-[80px] sm:py-[96px] overflow-hidden"
+      className="relative w-full bg-black/48 backdrop-blur-[3px] border-y border-steel/45 py-[56px] sm:py-[68px] overflow-hidden"
     >
       {/* Section Header */}
-      <div className="mx-auto max-w-[1200px] px-16 sm:px-24 mb-32 sm:mb-48">
+      <div className="mx-auto max-w-[1200px] px-16 sm:px-24 mb-24 sm:mb-28">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={VIEWPORT_ONCE}
           transition={REVEAL_TRANSITION}
-          className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-12"
+          className="galaxy-header-scrim flex flex-col sm:flex-row sm:items-end sm:justify-between gap-12"
         >
-          <h2 className="font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.08] tracking-[-0.24px] text-porcelain">
+          <h2 className="galaxy-text-shadow font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.08] tracking-[-0.24px] text-porcelain">
             {copy.title}
           </h2>
-          <p className="text-body text-ash tabular-spec">
+          <p className="galaxy-text-shadow text-body text-porcelain/80 tabular-spec">
             {String(activeIndex + 1).padStart(2, "0")} /{" "}
             {String(total).padStart(2, "0")} · {slides[activeIndex].product.name}
           </p>
         </motion.div>
       </div>
 
-      {/* Peeking Carousel Track */}
-      <div className="relative w-full overflow-x-clip [--hl-slide-w:calc(100%-32px)] [--hl-gap:16px] sm:[--hl-slide-w:min(88vw,1120px)] sm:[--hl-gap:24px]">
+      {/* Peeking Carousel Track — sized compactly so header + full card + controls fit cleanly in viewport */}
+      <div className="relative w-full overflow-x-clip [--hl-slide-w:calc(100%-32px)] [--hl-gap:16px] sm:[--hl-slide-w:min(80vw,940px)] sm:[--hl-gap:24px]">
         <motion.div
           ref={trackRef}
           drag={stepPx > 0 ? "x" : false}
@@ -300,7 +300,7 @@ export function ProductHighlightsCarousel({
                   }
                 }}
                 aria-hidden={!isActive}
-                className={`relative shrink-0 w-[var(--hl-slide-w)] rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel px-20 py-28 sm:px-48 sm:py-48 transition-opacity duration-500 ${
+                className={`relative shrink-0 w-[var(--hl-slide-w)] rounded-3xl bg-obsidian/90 backdrop-blur-xl border border-steel px-20 py-20 sm:px-36 sm:py-28 transition-opacity duration-500 ${
                   isActive
                     ? "rgb-hover-card group opacity-100"
                     : "opacity-45 hover:opacity-65 cursor-pointer"
@@ -321,16 +321,16 @@ export function ProductHighlightsCarousel({
                       {slide.eyebrow}
                     </p>
 
-                    <h3 className="mt-10 font-sf-pro-display text-[28px] sm:text-[36px] font-semibold leading-[1.15] tracking-[-0.2px] text-porcelain">
+                    <h3 className="mt-8 font-sf-pro-display text-[24px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.2px] text-porcelain">
                       {slide.product.name}
                     </h3>
 
-                    <p className="mt-10 max-w-2xl mx-auto text-[14px] sm:text-[16px] font-normal leading-[1.5] tracking-body text-ash">
+                    <p className="mt-8 max-w-2xl mx-auto text-[14px] sm:text-[15px] font-normal leading-[1.45] tracking-body text-[#bcbcc6]">
                       {slide.description}
                     </p>
                   </motion.div>
 
-                  {/* Center/Lower Product Visual Stage */}
+                  {/* Center/Lower Product Visual Stage — compact card height with large inner product framing */}
                   <motion.div
                     animate={
                       isActive
@@ -338,13 +338,17 @@ export function ProductHighlightsCarousel({
                         : { opacity: 0.55, scale: 0.94 }
                     }
                     transition={{ duration: 0.65, ease: APPLE_EASE }}
-                    className="relative my-24 sm:my-32 w-full max-w-[640px] aspect-[16/9] sm:aspect-[20/9] overflow-hidden rounded-3xl bg-obsidian"
+                    className="relative my-14 sm:my-18 w-full max-w-[740px] h-[210px] sm:h-[280px] lg:h-[300px] overflow-hidden rounded-3xl bg-obsidian"
                   >
                     <div
                       aria-hidden="true"
                       className="rgb-stage-ambient pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
                     />
-                    <div className="relative z-0 flex h-full w-full items-center justify-center p-8 sm:p-16">
+                    <div
+                      className={`relative z-0 flex h-full w-full items-center justify-center ${
+                        imageAvailability[slide.product.id] ? "p-0" : "p-4 sm:p-6"
+                      }`}
+                    >
                       <HardwareVisual
                         name={slide.product.name}
                         image={slide.product.image}
@@ -352,9 +356,7 @@ export function ProductHighlightsCarousel({
                           imageAvailability[slide.product.id]
                         )}
                         silhouette={slide.product.silhouette}
-                        variant={
-                          slide.product.id === "atk-rs7-air" ? "hero" : "modal"
-                        }
+                        variant="highlight"
                       />
                     </div>
                   </motion.div>
@@ -383,7 +385,7 @@ export function ProductHighlightsCarousel({
                         onQuickView(slide.product);
                       }}
                       tabIndex={isActive ? 0 : -1}
-                      className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-transparent px-16 py-7 text-utility-nav font-normal leading-[16px] tracking-utility-nav text-porcelain cursor-pointer"
+                      className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-obsidian/75 backdrop-blur-md px-16 py-7 text-utility-nav font-normal leading-[16px] tracking-utility-nav text-porcelain cursor-pointer hover:bg-obsidian/90"
                     >
                       {copy.quickView}
                     </button>
@@ -396,7 +398,7 @@ export function ProductHighlightsCarousel({
       </div>
 
       {/* Bottom Apple-Style Dark Glass Control Bar */}
-      <div className="mt-28 sm:mt-32 flex items-center justify-center gap-8 sm:gap-12 px-16">
+      <div className="mt-20 sm:mt-24 flex items-center justify-center gap-8 sm:gap-12 px-16">
         {/* Previous Button (<) */}
         <button
           type="button"
