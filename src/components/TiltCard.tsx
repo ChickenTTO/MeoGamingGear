@@ -51,7 +51,8 @@ export function TiltCard({
     damping: 26,
   });
 
-  const glareBackground = useMotionTemplate`radial-gradient(360px circle at ${glareX}% ${glareY}%, rgba(255, 255, 255, 0.085), rgba(0, 184, 255, 0.04) 38%, transparent 72%)`;
+  const glareBackground = useMotionTemplate`radial-gradient(380px circle at ${glareX}% ${glareY}%, rgba(56, 242, 255, 0.14), rgba(139, 92, 246, 0.09) 34%, rgba(255, 42, 112, 0.04) 56%, transparent 74%)`;
+  const holoBandAngle = useMotionTemplate`linear-gradient(118deg, transparent 28%, rgba(56, 242, 255, 0.06) calc(${glareX}% - 12%), rgba(255, 255, 255, 0.09) ${glareX}%, rgba(236, 72, 153, 0.06) calc(${glareX}% + 12%), transparent 74%)`;
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (shouldReduceMotion) return;
@@ -106,14 +107,24 @@ export function TiltCard({
       {children}
 
       {glare && (
-        <motion.div
-          aria-hidden="true"
-          style={{
-            background: glareBackground,
-            opacity: smoothGlareOpacity,
-          }}
-          className="pointer-events-none absolute inset-0 z-10 rounded-[inherit]"
-        />
+        <>
+          <motion.div
+            aria-hidden="true"
+            style={{
+              background: glareBackground,
+              opacity: smoothGlareOpacity,
+            }}
+            className="pointer-events-none absolute inset-0 z-10 rounded-[inherit]"
+          />
+          <motion.div
+            aria-hidden="true"
+            style={{
+              background: holoBandAngle,
+              opacity: smoothGlareOpacity,
+            }}
+            className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] mix-blend-screen"
+          />
+        </>
       )}
     </motion.div>
   );

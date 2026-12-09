@@ -47,7 +47,7 @@ export function ProductShowcase({
   return (
     <section
       id="san-pham"
-      className="relative w-full bg-carbon py-90 sm:py-[112px]"
+      className="relative w-full bg-black/25 py-90 sm:py-[112px]"
     >
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
         {/* Section Heading */}
@@ -147,7 +147,7 @@ export function ProductShowcase({
                 >
                   <TiltCard
                     maxTilt={7}
-                    className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian border border-steel p-24"
+                    className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel p-24"
                   >
                     {/* Layer 1: Text-only Status / Category Label */}
                     <div>
@@ -174,7 +174,13 @@ export function ProductShowcase({
                           aria-hidden="true"
                           className="rgb-stage-ambient pointer-events-none absolute inset-0 z-10 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
                         />
-                        <div className="relative z-0 h-full w-full p-12 transition-transform duration-500 ease-out group-hover:scale-[1.04]">
+                        {product.id === "atk-rs7-air" && (
+                          <span className="pointer-events-none absolute top-[10px] right-[10px] z-20 inline-flex items-center gap-[5px] rounded-full bg-black/80 border border-teal-400/35 backdrop-blur-md px-[9px] py-[4px] text-[11px] font-medium text-teal-300">
+                            <span className="h-[6px] w-[6px] rounded-full bg-[#2dd4bf]" />
+                            3D Orbit
+                          </span>
+                        )}
+                        <div className="tilt-pop-md relative z-0 h-full w-full p-12 transition-transform duration-500 ease-out group-hover:scale-[1.04]">
                           <HardwareVisual
                             name={product.name}
                             image={product.image}

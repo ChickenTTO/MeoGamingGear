@@ -60,6 +60,9 @@ export const UI_COPY = {
       tiktokShop: "Tư vấn TikTok Shop",
       zaloConsult: "Tư vấn Zalo",
       inspectAria: "Xem nhanh thông tin",
+      rotateHintDesktop:
+        "Giữ & kéo chuột trái/phải trên hình để xoay xem chi tiết sản phẩm",
+      rotateHintMobile: "Vuốt trái/phải để xoay xem sản phẩm",
     },
     highlights: {
       sectionAria: "Điểm nổi bật",
@@ -162,6 +165,9 @@ export const UI_COPY = {
       tiktokShop: "TikTok Shop Consult",
       zaloConsult: "Zalo Support",
       inspectAria: "Quick view details for",
+      rotateHintDesktop:
+        "Click & drag left/right on the keyboard to rotate and inspect",
+      rotateHintMobile: "Swipe left/right to rotate and inspect",
     },
     highlights: {
       sectionAria: "Highlights",

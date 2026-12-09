@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "framer-motion";
+import brandLogo from "../../public/images/logo.png";
+import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import { Globe, Menu, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { BRAND_INFO } from "@/data/products";
@@ -13,6 +14,12 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { lang, setLang } = useLanguage();
   const copy = getUiCopy(lang).nav;
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    restDelta: 0.001,
+  });
 
   const navLinks = [
     { label: copy.flagship, href: "#flagship" },
@@ -24,7 +31,7 @@ export function Navbar() {
   ] as const;
 
   return (
-    <header className="sticky top-0 z-50 h-[44px] w-full bg-obsidian/85 backdrop-blur-[16px] border-b border-[#282828]">
+    <header className="sticky top-0 z-50 h-[44px] w-full bg-obsidian/65 backdrop-blur-[16px] border-b border-[#282828]/80">
       <nav
         aria-label={copy.ariaLabel}
         className="mx-auto flex h-full max-w-[1200px] items-center justify-between px-16 sm:px-24 gap-8"
@@ -35,7 +42,7 @@ export function Navbar() {
           className="group inline-flex items-center gap-8 font-sf-pro-display text-[13px] font-semibold tracking-[0.06em] text-porcelain transition-opacity hover:opacity-95 whitespace-nowrap"
         >
           <Image
-            src={BRAND_INFO.logoPath}
+            src={brandLogo}
             alt={BRAND_INFO.name}
             width={30}
             height={30}
@@ -184,6 +191,12 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+      {/* Live RGB Neon Scroll Progress Laser along sticky navbar bottom edge */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX }}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-[#ff2a70] via-[#00f5a0] via-[#38f2ff] to-[#8b5cf6] shadow-[0_0_12px_rgba(56,242,255,0.8)] will-change-transform"
+      />
     </header>
   );
 }

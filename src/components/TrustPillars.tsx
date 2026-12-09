@@ -26,7 +26,7 @@ export function TrustPillars() {
   return (
     <section
       id="cam-ket"
-      className="relative w-full bg-obsidian py-90 sm:py-[120px]"
+      className="relative w-full bg-transparent py-90 sm:py-[120px]"
     >
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
         {/* Section Header */}
@@ -52,11 +52,12 @@ export function TrustPillars() {
             return (
               <motion.div
                 key={pillar.id}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0, y: 26, rotateX: 9, scale: 0.97 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
                 viewport={VIEWPORT_ONCE}
+                style={{ transformPerspective: 1100 }}
                 transition={{
-                  duration: 0.65,
+                  duration: 0.68,
                   delay: index * 0.08,
                   ease: APPLE_EASE,
                 }}
@@ -64,10 +65,10 @@ export function TrustPillars() {
               >
                 <TiltCard
                   maxTilt={6}
-                  className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-carbon border border-steel p-28 sm:p-32"
+                  className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel p-28 sm:p-32"
                 >
                   <div>
-                    <div className="rgb-icon-box inline-flex h-[48px] w-[48px] items-center justify-center rounded-2xl bg-obsidian border border-steel">
+                    <div className="tilt-pop-md rgb-icon-box inline-flex h-[48px] w-[48px] items-center justify-center rounded-2xl bg-obsidian border border-steel">
                       <PillarIcon icon={pillar.icon} />
                     </div>
 

@@ -1,30 +1,13 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
+import { useRef } from "react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { MoveHorizontal } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { BRAND_INFO, type Product } from "@/data/products";
 import { getUiCopy } from "@/data/translations";
-import { HardwareVisual } from "./HardwareVisual";
+import { AtkRs7Air360Viewer } from "./AtkRs7Air360Viewer";
 import { APPLE_EASE } from "./motion";
-
-const AtkRs7Air3D = dynamic(
-  () => import("./AtkRs7Air3D").then((mod) => mod.AtkRs7Air3D),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center p-16 sm:p-24">
-        <HardwareVisual
-          name="ATK RS7 Air"
-          image="/images/products/atk-rs7-air.png"
-          hasLocalImage={false}
-          silhouette="keyboard-he-flagship"
-          variant="hero"
-        />
-      </div>
-    ),
-  }
-);
 
 interface HeroFlagshipProps {
   flagshipProduct: Product;
@@ -38,11 +21,21 @@ export function HeroFlagship({
 }: HeroFlagshipProps) {
   const { lang } = useLanguage();
   const copy = getUiCopy(lang).hero;
+  const heroRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const stageRotateX = useTransform(scrollYProgress, [0, 1], [0, 8]);
+  const stageScale = useTransform(scrollYProgress, [0, 1], [1, 0.95]);
+  const stageY = useTransform(scrollYProgress, [0, 1], [0, 22]);
 
   return (
     <section
+      ref={heroRef}
       id="flagship"
-      className="relative w-full bg-obsidian pt-[42px] pb-[56px] sm:pt-[56px] sm:pb-[76px] overflow-hidden"
+      className="relative w-full bg-transparent pt-[42px] pb-[56px] sm:pt-[56px] sm:pb-[76px] overflow-hidden"
     >
       <div className="mx-auto flex max-w-[1160px] flex-col items-center px-16 sm:px-24 text-center">
         {/* Display Statement — Courgette display with gentle continuous RGB flow */}
@@ -55,38 +48,69 @@ export function HeroFlagship({
           {copy.displayStatement}
         </motion.h1>
 
-        {/* Subtitle — Ash (#86868b) */}
+        {/* Subtitle — Crisp Porcelain/85 with subtle dark legibility halo over 3D Galaxy */}
         <motion.p
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.72, delay: 0.08, ease: APPLE_EASE }}
-          className="mt-14 max-w-[660px] text-[15px] sm:text-[18px] font-normal leading-[1.47] tracking-[-0.2px] text-ash"
+          className="mt-14 max-w-[660px] text-[15px] sm:text-[18px] font-normal leading-[1.47] tracking-[-0.2px] text-porcelain/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.95),0_0_28px_rgba(0,0,0,0.85)]"
         >
           {copy.subtitle}
         </motion.p>
 
-        {/* Interactive 3D WebGL ATK RS7 Air Hardware Showcase Stage */}
+        {/* Interactive Seamless 3D Orbit ATK RS7 Air Hardware Showcase Stage with 3D Scroll Depth */}
         <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.85, delay: 0.14, ease: APPLE_EASE }}
-          className="mt-24 sm:mt-28 w-full max-w-[920px]"
+          style={{
+            transformPerspective: 1200,
+            rotateX: stageRotateX,
+            scale: stageScale,
+            y: stageY,
+          }}
+          className="relative mt-24 sm:mt-28 w-full max-w-[920px] will-change-transform"
         >
-          <div className="rgb-hover-card relative h-[340px] sm:h-[400px] lg:h-[430px] w-full rounded-3xl bg-obsidian border border-steel/70">
-            <div className="relative h-full w-full overflow-hidden rounded-3xl">
-              <AtkRs7Air3D
+          {/* Ambient 3D Holographic Pedestal Reflection underneath levitating stage */}
+          <div
+            aria-hidden="true"
+            className="hero-holo-glow pointer-events-none absolute -bottom-[26px] left-1/2 h-[54px] w-[78%] rounded-full blur-[26px]"
+            style={{
+              background:
+                "radial-gradient(ellipse at center, rgba(45, 212, 191, 0.48) 0%, rgba(56, 189, 248, 0.28) 42%, rgba(139, 92, 246, 0.18) 70%, transparent 100%)",
+            }}
+          />
+
+          <div className="rgb-hover-card relative w-full aspect-[16/10] sm:aspect-video min-h-[250px] sm:min-h-0 rounded-3xl bg-[#000000] border border-steel/70 shadow-[0_24px_70px_-20px_rgba(0,229,255,0.22)]">
+            <div className="relative h-full w-full overflow-hidden rounded-3xl bg-[#000000]">
+              <AtkRs7Air360Viewer
                 onInspectDetails={() => onInspectFlagship(flagshipProduct)}
               />
             </div>
           </div>
         </motion.div>
 
+        {/* Always-visible caption guiding users to drag/rotate the product */}
+        <motion.p
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.22, ease: APPLE_EASE }}
+          className="mt-14 inline-flex items-center justify-center gap-8 rounded-full-5 bg-black/70 border border-teal-400/25 backdrop-blur-md px-16 py-[6px] text-[12px] sm:text-[13px] font-medium text-porcelain/90"
+        >
+          <MoveHorizontal
+            className="h-[15px] w-[15px] shrink-0 text-[#2dd4bf]"
+            strokeWidth={1.9}
+          />
+          <span className="hidden sm:inline">{copy.rotateHintDesktop}</span>
+          <span className="sm:hidden">{copy.rotateHintMobile}</span>
+        </motion.p>
+
         {/* Lower-Edge CTA Cluster: Dark Pricing Capsule + Apple Blue Pill + Outlined Explore Pills */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.28, ease: APPLE_EASE }}
-          className="mt-24 flex flex-wrap items-center justify-center gap-12"
+          className="mt-20 flex flex-wrap items-center justify-center gap-12"
         >
           {/* Dark Pricing Capsule (rgba(66,66,69,0.72), 36px radius, tabular-nums) */}
           <div className="inline-flex items-center justify-center rounded-3xl-3 bg-[rgba(66,66,69,0.72)] px-20 py-10 text-body font-medium leading-[20px] tracking-body text-[rgba(255,255,255,0.85)] tabular-price">

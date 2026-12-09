@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { MotionConfig } from "framer-motion";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { FLAGSHIP_HERO, PRODUCTS, type Product } from "@/data/products";
@@ -15,6 +16,11 @@ import { ProductQuickViewModal } from "./ProductQuickViewModal";
 import { ScrollToTopButton } from "./ScrollToTopButton";
 import { RgbCursorTrail } from "./RgbCursorTrail";
 
+const GalaxyBackground = dynamic(
+  () => import("./GalaxyBackground").then((mod) => mod.GalaxyBackground),
+  { ssr: false }
+);
+
 interface ShowcaseClientProps {
   imageAvailability: Record<string, boolean>;
 }
@@ -28,10 +34,12 @@ export function ShowcaseClient({ imageAvailability }: ShowcaseClientProps) {
   return (
     <LanguageProvider>
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-obsidian text-porcelain">
+        <div className="relative min-h-screen bg-transparent text-porcelain">
+          <GalaxyBackground />
+
           <Navbar />
 
-          <main>
+          <main className="relative z-10">
             <HeroFlagship
               flagshipProduct={flagshipProduct}
               hasLocalImage={Boolean(imageAvailability[flagshipProduct.id])}

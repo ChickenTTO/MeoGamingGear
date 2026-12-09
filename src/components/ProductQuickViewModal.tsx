@@ -7,6 +7,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { getDriversForProduct } from "@/data/drivers";
 import { BRAND_INFO, type Product } from "@/data/products";
 import { DRIVERS_EN, getUiCopy, PRODUCTS_EN } from "@/data/translations";
+import { AtkRs7Air360Viewer } from "./AtkRs7Air360Viewer";
 import { HardwareVisual } from "./HardwareVisual";
 import { APPLE_EASE } from "./motion";
 
@@ -91,17 +92,23 @@ export function ProductQuickViewModal({
             </button>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-24 sm:gap-32 items-center">
-              {/* Left: Studio Hardware Visual Frame */}
+              {/* Left: Studio Hardware Visual Frame (360° Seamless Video for ATK RS7 Air) */}
               <div className="md:col-span-6">
-                <div className="aspect-[4/3] w-full overflow-hidden rounded-3xl bg-obsidian border border-steel p-16">
-                  <HardwareVisual
-                    name={product.name}
-                    image={product.image}
-                    hasLocalImage={hasLocalImage}
-                    silhouette={product.silhouette}
-                    variant="modal"
-                  />
-                </div>
+                {product.id === "atk-rs7-air" ? (
+                  <div className="aspect-[16/10] min-h-[240px] md:min-h-0 md:aspect-[4/3] w-full overflow-hidden rounded-3xl bg-[#000000] border border-steel">
+                    <AtkRs7Air360Viewer compact />
+                  </div>
+                ) : (
+                  <div className="aspect-[4/3] w-full overflow-hidden rounded-3xl bg-obsidian border border-steel p-16">
+                    <HardwareVisual
+                      name={product.name}
+                      image={product.image}
+                      hasLocalImage={hasLocalImage}
+                      silhouette={product.silhouette}
+                      variant="modal"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Right: Product Info & Direct Channel Actions */}

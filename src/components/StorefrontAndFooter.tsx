@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import brandLogo from "../../public/images/logo.png";
 import { motion } from "framer-motion";
 import {
   ChevronRight,
@@ -35,7 +36,7 @@ export function StorefrontAndFooter() {
   const copy = getUiCopy(lang).storefront;
 
   return (
-    <div className="w-full bg-obsidian">
+    <div className="w-full bg-transparent">
       {/* Multi-Channel Storefront Hub (#000000 Obsidian band with Carbon #1d1d1f cards) */}
       <section
         id="kenh-mua-hang"
@@ -51,16 +52,17 @@ export function StorefrontAndFooter() {
           >
             <TiltCard
               maxTilt={3.5}
-              className="rgb-hover-card group rounded-3xl bg-carbon border border-steel p-24 sm:p-48"
+              className="rgb-hover-card group rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel p-24 sm:p-48"
             >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-32 items-center">
                 {/* Official Brand Logo (logo.png) inside Obsidian 28px frame */}
                 <div className="lg:col-span-5 flex justify-center">
-                  <div className="rgb-logo-glow relative aspect-square w-full max-w-[260px] sm:max-w-[300px] overflow-hidden rounded-3xl bg-obsidian border border-steel/70 p-16">
+                  <div className="tilt-pop-md rgb-logo-glow relative aspect-square w-full max-w-[260px] sm:max-w-[300px] overflow-hidden rounded-3xl bg-obsidian border border-steel/70 p-16">
                     <Image
-                      src={BRAND_INFO.logoPath}
+                      src={brandLogo}
                       alt={`${BRAND_INFO.name} — ${copy.slogan}`}
                       fill
+                      loading="eager"
                       sizes="(max-width: 640px) 260px, 300px"
                       className="object-contain p-12 transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
@@ -113,11 +115,12 @@ export function StorefrontAndFooter() {
               return (
                 <motion.div
                   key={channel.id}
-                  initial={{ opacity: 0, y: 18 }}
-                  whileInView={{ opacity: 1, y: 0 }}
+                  initial={{ opacity: 0, y: 24, rotateX: 9, scale: 0.97 }}
+                  whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
                   viewport={VIEWPORT_ONCE}
+                  style={{ transformPerspective: 1100 }}
                   transition={{
-                    duration: 0.6,
+                    duration: 0.65,
                     delay: index * 0.06,
                     ease: APPLE_EASE,
                   }}
@@ -125,7 +128,7 @@ export function StorefrontAndFooter() {
                 >
                   <TiltCard
                     maxTilt={7}
-                    className="rgb-hover-card group h-full rounded-3xl bg-carbon border border-steel"
+                    className="rgb-hover-card group h-full rounded-3xl bg-carbon/70 backdrop-blur-md border border-steel"
                   >
                     <a
                       href={channel.url}
@@ -135,7 +138,7 @@ export function StorefrontAndFooter() {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-12">
-                          <div className="rgb-icon-box inline-flex h-[40px] w-[40px] items-center justify-center rounded-2xl bg-graphite border border-steel">
+                          <div className="tilt-pop-sm rgb-icon-box inline-flex h-[40px] w-[40px] items-center justify-center rounded-2xl bg-graphite border border-steel">
                             <ChannelIcon id={channel.id} />
                           </div>
                         </div>
@@ -175,10 +178,10 @@ export function StorefrontAndFooter() {
         </div>
       </section>
 
-      {/* Clean Obsidian Footer (#000000) */}
+      {/* Clean Translucent Obsidian Footer */}
       <footer
         id="lien-he"
-        className="w-full bg-obsidian border-t border-steel pt-48 pb-[96px] sm:pb-48"
+        className="w-full bg-obsidian/70 backdrop-blur-md border-t border-steel/70 pt-48 pb-[96px] sm:pb-48"
       >
         <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-32 pb-32 border-b border-steel/70">

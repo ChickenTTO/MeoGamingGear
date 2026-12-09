@@ -30,12 +30,24 @@ import { TiltCard } from "./TiltCard";
 import { APPLE_EASE, REVEAL_TRANSITION, VIEWPORT_ONCE } from "./motion";
 
 function DriverKindIcon({ kind }: { kind: DriverKind }) {
-  const cls = "h-[18px] w-[18px] text-porcelain";
+  const cls = "h-[18px] w-[18px] text-current";
   if (kind === "video") return <PlayCircle className={cls} strokeWidth={1.5} />;
   if (kind === "web-via") return <Globe className={cls} strokeWidth={1.5} />;
   if (kind === "guide-doc") return <FileText className={cls} strokeWidth={1.5} />;
   if (kind === "folder") return <FolderOpen className={cls} strokeWidth={1.5} />;
   return <Download className={cls} strokeWidth={1.5} />;
+}
+
+function getQuickActionUrl(action: { url: string; kind: DriverKind }): string {
+  if (action.kind === "driver") {
+    const match = action.url.match(
+      /^https:\/\/drive\.google\.com\/file\/d\/([^/]+)\/view/
+    );
+    if (match?.[1]) {
+      return `https://drive.google.com/uc?export=download&id=${match[1]}`;
+    }
+  }
+  return action.url;
 }
 
 function normalizeVietnamese(str: string): string {
@@ -94,7 +106,7 @@ export function DriverHub() {
   return (
     <section
       id="driver"
-      className="relative w-full bg-carbon py-90 sm:py-[112px]"
+      className="relative w-full bg-black/30 border-y border-steel/45 py-90 sm:py-[112px]"
     >
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24">
         {/* Section Header */}
@@ -210,6 +222,8 @@ export function DriverHub() {
             <AnimatePresence mode="popLayout">
               {filteredDrivers.map((entry) => {
                 const en = lang === "en" ? DRIVERS_EN[entry.id] : undefined;
+                const primaryLabel =
+                  en?.primaryLabel ?? entry.primaryAction.label;
                 return (
                   <motion.article
                     key={entry.id}
@@ -226,10 +240,10 @@ export function DriverHub() {
                   >
                     <TiltCard
                       maxTilt={6.5}
-                      className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian border border-steel p-24"
+                      className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel p-24"
                     >
                       <div>
-                        {/* Top Row: Kicker + Monochrome Icon */}
+                        {/* Top Row: Kicker + Clickable Quick Download / Open Icon */}
                         <div className="flex items-start justify-between gap-12">
                           <p
                             className={`text-utility-nav font-semibold leading-[16px] tracking-utility-nav uppercase ${
@@ -240,9 +254,16 @@ export function DriverHub() {
                           >
                             {en?.kicker ?? entry.kicker}
                           </p>
-                          <div className="rgb-icon-box inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-2xl bg-graphite border border-steel">
+                          <a
+                            href={getQuickActionUrl(entry.primaryAction)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={primaryLabel}
+                            title={primaryLabel}
+                            className="tilt-pop-sm rgb-icon-box relative z-20 inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-2xl bg-graphite border border-steel text-porcelain hover:bg-carbon hover:text-electric-link hover:scale-105 active:scale-95 transition-[transform,color,background-color,border-color,box-shadow] duration-200 cursor-pointer"
+                          >
                             <DriverKindIcon kind={entry.primaryAction.kind} />
-                          </div>
+                          </a>
                         </div>
 
                         {/* Driver Title */}
@@ -342,7 +363,7 @@ export function DriverHub() {
         )}
 
         {/* Bottom Support Bar: Full Drive Archive + Setup Assistance */}
-        <div className="mt-32 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-16 rounded-2xl bg-obsidian border border-steel px-24 py-16">
+        <div className="mt-32 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-16 rounded-2xl bg-obsidian/80 backdrop-blur-md border border-steel px-24 py-16">
           <div className="flex items-center gap-12">
             <FolderOpen
               className="h-[20px] w-[20px] shrink-0 text-porcelain"

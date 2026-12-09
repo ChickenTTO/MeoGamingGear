@@ -496,7 +496,45 @@
   .rgb-hover-pill::before,
   .rgb-hover-cta::before,
   .rgb-hover-link::after,
-  .rgb-text-flow {
+  .rgb-text-flow,
+  .hero-holo-glow {
     animation: none;
   }
+}
+
+/* ============================================================
+   3D Gaming Spatial Depth & Levitation Helpers
+   ============================================================ */
+.tilt-pop-sm {
+  transform: translateZ(0px);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .tilt-pop-sm {
+  transform: translateZ(14px);
+}
+
+.tilt-pop-md {
+  transform: translateZ(0px);
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .tilt-pop-md {
+  transform: translateZ(26px);
+  filter: drop-shadow(0 16px 24px rgba(0, 212, 255, 0.16));
+}
+
+@keyframes hero-holo-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: translateX(-50%) scaleX(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translateX(-50%) scaleX(1.04);
+  }
+}
+
+.hero-holo-glow {
+  animation: hero-holo-pulse 5.2s ease-in-out infinite;
 }

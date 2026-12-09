@@ -243,7 +243,7 @@ export function ProductHighlightsCarousel({
       ref={sectionRef}
       id="diem-noi-bat"
       aria-label={copy.sectionAria}
-      className="relative w-full bg-carbon border-b border-steel/60 py-[80px] sm:py-[96px] overflow-hidden"
+      className="relative w-full bg-black/35 backdrop-blur-[2px] border-y border-steel/45 py-[80px] sm:py-[96px] overflow-hidden"
     >
       {/* Section Header */}
       <div className="mx-auto max-w-[1200px] px-16 sm:px-24 mb-32 sm:mb-48">
@@ -300,7 +300,7 @@ export function ProductHighlightsCarousel({
                   }
                 }}
                 aria-hidden={!isActive}
-                className={`relative shrink-0 w-[var(--hl-slide-w)] rounded-3xl bg-obsidian border border-steel px-20 py-28 sm:px-48 sm:py-48 transition-opacity duration-500 ${
+                className={`relative shrink-0 w-[var(--hl-slide-w)] rounded-3xl bg-obsidian/80 backdrop-blur-md border border-steel px-20 py-28 sm:px-48 sm:py-48 transition-opacity duration-500 ${
                   isActive
                     ? "rgb-hover-card group opacity-100"
                     : "opacity-45 hover:opacity-65 cursor-pointer"
