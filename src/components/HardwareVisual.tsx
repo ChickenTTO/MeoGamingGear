@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import type { HardwareSilhouetteType } from "@/data/products";
 
@@ -549,23 +550,37 @@ export function HardwareVisual({
   variant = "card",
   priority = false,
 }: HardwareVisualProps) {
-  const isLarge = variant === "hero" || variant === "highlight";
+  const [imgFailed, setImgFailed] = useState(false);
 
-  if (hasLocalImage) {
+  useEffect(() => {
+    setImgFailed(false);
+  }, [image]);
+
+  const isLarge = variant === "hero" || variant === "highlight";
+  const cleanSrc = (image || "").trim();
+  const isRemoteOrUpload =
+    cleanSrc.startsWith("http://") ||
+    cleanSrc.startsWith("https://") ||
+    cleanSrc.startsWith("/uploads/");
+  const shouldShowImage = Boolean(cleanSrc) && (hasLocalImage || isRemoteOrUpload) && !imgFailed;
+
+  if (shouldShowImage) {
     const imgClasses =
       variant === "highlight"
-        ? "object-contain scale-[1.46] transition-transform duration-500 ease-out group-hover:scale-[1.52]"
+        ? "object-contain scale-[1.22] transition-transform duration-500 ease-out group-hover:scale-[1.28]"
         : variant === "card"
-          ? "object-contain scale-[1.16] transition-transform duration-500 ease-out group-hover:scale-[1.2]"
+          ? "object-contain scale-[1.08] transition-transform duration-500 ease-out group-hover:scale-[1.13]"
           : "object-contain p-4 transition-transform duration-500 ease-out group-hover:scale-[1.03]";
 
     return (
       <div className="relative w-full h-full flex items-center justify-center bg-obsidian overflow-hidden">
         <Image
-          src={image}
+          src={cleanSrc}
           alt={name}
           fill
           priority={priority}
+          unoptimized={cleanSrc.startsWith("/uploads/") || cleanSrc.startsWith("http")}
+          onError={() => setImgFailed(true)}
           sizes={
             isLarge
               ? "(max-width: 768px) 100vw, 960px"

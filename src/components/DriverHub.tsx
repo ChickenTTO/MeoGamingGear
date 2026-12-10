@@ -12,22 +12,16 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useLanguage } from "@/context/LanguageContext";
-import {
-  DRIVE_ROOT_URL,
-  DRIVER_ENTRIES,
-  DRIVER_TABS,
-  type DriverFilterTab,
-  type DriverKind,
-} from "@/data/drivers";
-import { BRAND_INFO } from "@/data/products";
-import {
-  DRIVER_TAB_LABELS_EN,
-  DRIVERS_EN,
-  getUiCopy,
-} from "@/data/translations";
+import { DRIVER_TABS, type DriverFilterTab, type DriverKind } from "@/data/drivers";
+import { trackChannelClick } from "@/lib/tracking";
+import type { DriverRecord, SiteSettingsRecord } from "@/lib/types";
 import { TiltCard } from "./TiltCard";
 import { APPLE_EASE, REVEAL_TRANSITION, VIEWPORT_ONCE } from "./motion";
+
+interface DriverHubProps {
+  settings: SiteSettingsRecord;
+  drivers: DriverRecord[];
+}
 
 function DriverKindIcon({ kind }: { kind: DriverKind }) {
   const cls = "h-[18px] w-[18px] text-current";
@@ -59,9 +53,7 @@ function normalizeVietnamese(str: string): string {
     .trim();
 }
 
-export function DriverHub() {
-  const { lang } = useLanguage();
-  const copy = getUiCopy(lang).driverSection;
+export function DriverHub({ settings, drivers }: DriverHubProps) {
   const [activeTab, setActiveTab] = useState<DriverFilterTab>("featured");
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -71,8 +63,7 @@ export function DriverHub() {
     const query = normalizeVietnamese(searchQuery);
 
     if (query) {
-      return DRIVER_ENTRIES.filter((entry) => {
-        const en = DRIVERS_EN[entry.id];
+      return drivers.filter((entry) => {
         const haystack = normalizeVietnamese(
           [
             entry.title,
@@ -80,8 +71,6 @@ export function DriverHub() {
             entry.kicker,
             entry.description,
             entry.fileMeta,
-            en?.title ?? "",
-            en?.description ?? "",
             ...entry.compatibleModels,
             ...entry.searchKeywords,
           ].join(" ")
@@ -90,18 +79,13 @@ export function DriverHub() {
       });
     }
 
-    return DRIVER_ENTRIES.filter((entry) => entry.tabs.includes(activeTab));
-  }, [activeTab, searchQuery]);
-
-  const getTabLabel = (id: DriverFilterTab, fallback: string) =>
-    lang === "en" ? DRIVER_TAB_LABELS_EN[id] : fallback;
+    return drivers.filter((entry) => entry.tabs.includes(activeTab));
+  }, [activeTab, searchQuery, drivers]);
 
   const activeTabObj = DRIVER_TABS.find((t) => t.id === activeTab);
   const activeTabLabel = isSearching
-    ? copy.searchResultLabel
-    : activeTabObj
-      ? getTabLabel(activeTabObj.id, activeTabObj.label)
-      : getTabLabel("featured", "Sản phẩm trên web");
+    ? "Kết quả tìm kiếm"
+    : activeTabObj?.label ?? "Sản phẩm trên web";
 
   return (
     <section
@@ -119,20 +103,20 @@ export function DriverHub() {
         >
           <div className="galaxy-header-scrim max-w-[700px]">
             <p className="galaxy-text-shadow text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-copper-new uppercase">
-              {copy.kicker}
+              TRUNG TÂM PHẦN MỀM &amp; DRIVER
             </p>
             <h2 className="rgb-text-flow mt-10 font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.12] tracking-[-0.4px]">
-              {copy.title}
+              Tải Driver chính thức.
             </h2>
             <p className="galaxy-text-shadow mt-12 text-[16px] sm:text-section-nav font-normal leading-section-nav tracking-[-0.2px] text-porcelain/85">
-              {copy.subtitle}
+              Tổng hợp đầy đủ phần mềm, hướng dẫn cài đặt và công cụ tùy chỉnh chính hãng do {settings.name} lưu trữ và kiểm duyệt.
             </p>
           </div>
 
-          {/* Device Selector Search Input (high-contrast frosted obsidian over Galaxy) */}
+          {/* Search Input */}
           <div className="w-full lg:max-w-[380px]">
             <label htmlFor="driver-search" className="sr-only">
-              {copy.searchSrLabel}
+              Tìm kiếm driver theo tên sản phẩm hoặc hãng
             </label>
             <div className="relative flex items-center">
               <Search
@@ -144,14 +128,14 @@ export function DriverHub() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={copy.searchPlaceholder}
+                placeholder="Tìm theo tên phím, chuột, hãng (VD: ATK, Aula...)"
                 className="w-full rounded-full-3 bg-obsidian/88 backdrop-blur-md border border-slate pl-[46px] pr-[42px] py-12 text-body text-porcelain placeholder:text-[#a8a8b2] transition-colors focus:border-apple-blue focus:outline-1 focus:outline-apple-blue focus:outline-offset-1"
               />
               {isSearching && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  aria-label={copy.clearSearchAria}
+                  aria-label="Xóa từ khóa tìm kiếm"
                   className="absolute right-14 inline-flex h-[24px] w-[24px] items-center justify-center rounded-full-5 text-ash hover:text-porcelain transition-colors cursor-pointer"
                 >
                   <X className="h-[15px] w-[15px]" strokeWidth={1.5} />
@@ -161,7 +145,7 @@ export function DriverHub() {
           </div>
         </motion.div>
 
-        {/* Contained Category Filter Bar (#0e0e0e, 20px radius, 1px #282828 keyline) */}
+        {/* Category Filter Bar */}
         <div className="mb-32">
           <div className="flex flex-col gap-12 lg:flex-row lg:items-center lg:justify-between rounded-2xl bg-graphite/95 border border-[#282828] px-16 py-12 sm:px-20">
             <div className="flex items-baseline justify-between lg:justify-start gap-12">
@@ -169,13 +153,13 @@ export function DriverHub() {
                 {activeTabLabel}
               </span>
               <span className="text-utility-nav font-normal text-ash tabular-spec">
-                {filteredDrivers.length} {copy.countUnit}
+                {filteredDrivers.length} mục
               </span>
             </div>
 
             <div
               role="tablist"
-              aria-label={copy.tabsAria}
+              aria-label="Nhóm driver"
               className="flex items-center gap-6 overflow-x-auto no-scrollbar pb-[2px] lg:pb-0"
             >
               {DRIVER_TABS.map((tab) => {
@@ -203,9 +187,7 @@ export function DriverHub() {
                         className="absolute inset-0 rounded-full-5 bg-carbon border border-steel"
                       />
                     )}
-                    <span className="relative z-10">
-                      {getTabLabel(tab.id, tab.label)}
-                    </span>
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}
@@ -213,65 +195,59 @@ export function DriverHub() {
           </div>
         </div>
 
-        {/* 3-Column Obsidian (#000000) 28px Driver Cards */}
+        {/* 3-Column Driver Cards */}
         {filteredDrivers.length > 0 ? (
           <motion.div
             layout
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-24"
           >
             <AnimatePresence mode="popLayout">
-              {filteredDrivers.map((entry) => {
-                const en = lang === "en" ? DRIVERS_EN[entry.id] : undefined;
-                const primaryLabel =
-                  en?.primaryLabel ?? entry.primaryAction.label;
-                return (
-                  <motion.article
-                    key={entry.id}
-                    layout
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.98,
-                      transition: { duration: 0.14, ease: APPLE_EASE },
-                    }}
-                    transition={{ duration: 0.34, ease: APPLE_EASE }}
-                    className="h-full"
+              {filteredDrivers.map((entry) => (
+                <motion.article
+                  key={entry.id}
+                  layout
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{
+                    opacity: 0,
+                    scale: 0.98,
+                    transition: { duration: 0.14, ease: APPLE_EASE },
+                  }}
+                  transition={{ duration: 0.34, ease: APPLE_EASE }}
+                  className="h-full"
+                >
+                  <TiltCard
+                    maxTilt={6.5}
+                    className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/90 backdrop-blur-xl border border-steel p-24"
                   >
-                    <TiltCard
-                      maxTilt={6.5}
-                      className="rgb-hover-card group flex h-full flex-col justify-between rounded-3xl bg-obsidian/90 backdrop-blur-xl border border-steel p-24"
-                    >
-                      <div>
-                        {/* Top Row: Kicker + Clickable Quick Download / Open Icon */}
-                        <div className="flex items-start justify-between gap-12">
-                          <p
-                            className={`text-utility-nav font-semibold leading-[16px] tracking-utility-nav uppercase ${
-                              entry.isFeaturedProductDriver
-                                ? "text-copper-new"
-                                : "text-ash"
-                            }`}
-                          >
-                            {en?.kicker ?? entry.kicker}
-                          </p>
-                          <a
-                            href={getQuickActionUrl(entry.primaryAction)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label={primaryLabel}
-                            title={primaryLabel}
-                            className="tilt-pop-sm rgb-icon-box relative z-20 inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-2xl bg-graphite border border-steel text-porcelain hover:bg-carbon hover:text-electric-link hover:scale-105 active:scale-95 transition-[transform,color,background-color,border-color,box-shadow] duration-200 cursor-pointer"
-                          >
-                            <DriverKindIcon kind={entry.primaryAction.kind} />
-                          </a>
-                        </div>
+                    <div>
+                      <div className="flex items-start justify-between gap-12">
+                        <p
+                          className={`text-utility-nav font-semibold leading-[16px] tracking-utility-nav uppercase ${
+                            entry.isFeaturedProductDriver
+                              ? "text-copper-new"
+                              : "text-ash"
+                          }`}
+                        >
+                          {entry.kicker}
+                        </p>
+                        <a
+                          href={getQuickActionUrl(entry.primaryAction)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={entry.primaryAction.label}
+                          title={entry.primaryAction.label}
+                          className="tilt-pop-sm rgb-icon-box relative z-20 inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-2xl bg-graphite border border-steel text-porcelain hover:bg-carbon hover:text-electric-link hover:scale-105 active:scale-95 transition-[transform,color,background-color,border-color,box-shadow] duration-200 cursor-pointer"
+                        >
+                          <DriverKindIcon kind={entry.primaryAction.kind} />
+                        </a>
+                      </div>
 
-                        {/* Driver Title */}
-                        <h3 className="mt-14 font-sf-pro-display text-product-label font-semibold leading-product-label tracking-product-label text-porcelain">
-                          {en?.title ?? entry.title}
-                        </h3>
+                      <h3 className="mt-14 font-sf-pro-display text-product-label font-semibold leading-product-label tracking-product-label text-porcelain">
+                        {entry.title}
+                      </h3>
 
-                        {/* Compatible Product Tags */}
+                      {entry.compatibleModels.length > 0 && (
                         <div className="mt-12 flex flex-wrap gap-6">
                           {entry.compatibleModels.map((model) => (
                             <span
@@ -282,87 +258,87 @@ export function DriverHub() {
                             </span>
                           ))}
                         </div>
+                      )}
 
-                        {/* Description */}
-                        <p className="mt-14 text-body font-normal leading-[1.5] tracking-body text-[#bcbcc6]">
-                          {en?.description ?? entry.description}
-                        </p>
-                      </div>
+                      <p className="mt-14 text-body font-normal leading-[1.5] tracking-body text-[#bcbcc6]">
+                        {entry.description}
+                      </p>
+                    </div>
 
-                      {/* Footer: File Info + Direct Download / Guide Links */}
-                      <div className="mt-20 border-t border-steel/70 pt-16">
+                    <div className="mt-20 border-t border-steel/70 pt-16">
+                      {entry.fileMeta && (
                         <p className="text-utility-nav font-normal text-[#9e9ea8] tabular-spec truncate">
-                          {en?.fileMeta ?? entry.fileMeta}
+                          {entry.fileMeta}
                         </p>
+                      )}
 
-                        <div className="mt-12 flex flex-col gap-8">
+                      <div className="mt-12 flex flex-col gap-8">
+                        <a
+                          href={entry.primaryAction.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-4 text-body font-medium text-electric-link hover:underline w-fit"
+                        >
+                          <span>{entry.primaryAction.label}</span>
+                          <ChevronRight
+                            className="h-[15px] w-[15px]"
+                            strokeWidth={1.5}
+                          />
+                        </a>
+
+                        {entry.secondaryAction && (
                           <a
-                            href={entry.primaryAction.url}
+                            href={entry.secondaryAction.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-4 text-body font-medium text-electric-link hover:underline w-fit"
+                            className="inline-flex items-center gap-4 text-utility-nav font-normal text-ash hover:text-porcelain transition-colors w-fit"
                           >
-                            <span>
-                              {en?.primaryLabel ?? entry.primaryAction.label}
-                            </span>
+                            <span>{entry.secondaryAction.label}</span>
                             <ChevronRight
-                              className="h-[15px] w-[15px]"
+                              className="h-[13px] w-[13px]"
                               strokeWidth={1.5}
                             />
                           </a>
-
-                          {entry.secondaryAction && (
-                            <a
-                              href={entry.secondaryAction.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-4 text-utility-nav font-normal text-ash hover:text-porcelain transition-colors w-fit"
-                            >
-                              <span>
-                                {en?.secondaryLabel ??
-                                  entry.secondaryAction.label}
-                              </span>
-                              <ChevronRight
-                                className="h-[13px] w-[13px]"
-                                strokeWidth={1.5}
-                              />
-                            </a>
-                          )}
-                        </div>
+                        )}
                       </div>
-                    </TiltCard>
-                  </motion.article>
-                );
-              })}
+                    </div>
+                  </TiltCard>
+                </motion.article>
+              ))}
             </AnimatePresence>
           </motion.div>
         ) : (
           <div className="rounded-3xl bg-obsidian border border-steel p-32 text-center">
             <p className="font-sf-pro-display text-product-label font-semibold text-porcelain">
-              {copy.emptyTitlePrefix} &ldquo;{searchQuery}&rdquo;
+              Không tìm thấy driver cho &ldquo;{searchQuery}&rdquo;
             </p>
-            <p className="mt-8 text-body text-ash">{copy.emptyDescription}</p>
+            <p className="mt-8 text-body text-ash">
+              Thử tìm theo tên hãng hoặc nhắn trực tiếp qua Zalo để shop gửi đúng bản cài đặt mới nhất.
+            </p>
             <div className="mt-20 flex flex-wrap items-center justify-center gap-12">
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
                 className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate px-16 py-8 text-body text-porcelain cursor-pointer"
               >
-                {copy.resetSearch}
+                Xóa bộ lọc
               </button>
               <a
-                href={BRAND_INFO.channels.zalo}
+                href={settings.zaloUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackChannelClick({ channel: "zalo", source: "driver-empty" })
+                }
                 className="rgb-hover-cta inline-flex items-center justify-center rounded-full-2 bg-apple-blue px-20 py-8 text-body font-medium text-white hover:bg-[#0077ed]"
               >
-                {copy.zaloInstallHelp}
+                Nhắn Zalo hỗ trợ cài đặt
               </a>
             </div>
           </div>
         )}
 
-        {/* Bottom Support Bar: Full Drive Archive + Setup Assistance */}
+        {/* Bottom Support Bar */}
         <div className="mt-32 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-16 rounded-2xl bg-obsidian/90 backdrop-blur-xl border border-steel px-24 py-16">
           <div className="flex items-center gap-12">
             <FolderOpen
@@ -370,30 +346,33 @@ export function DriverHub() {
               strokeWidth={1.5}
             />
             <p className="text-body text-[#bcbcc6]">
-              {copy.footerPrefix}{" "}
+              Toàn bộ thư mục gốc{" "}
               <span className="text-porcelain font-medium">
-                {copy.footerFolderName}
+                Kho Driver {settings.name}
               </span>{" "}
-              {copy.footerSuffix}
+              được cập nhật liên tục trên Google Drive.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-16 shrink-0">
             <a
-              href={DRIVE_ROOT_URL}
+              href={settings.driveRootUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-4 text-body font-medium text-electric-link hover:underline whitespace-nowrap"
             >
-              <span>{copy.openDrive}</span>
+              <span>Mở Google Drive tổng</span>
               <ChevronRight className="h-[15px] w-[15px]" strokeWidth={1.5} />
             </a>
             <a
-              href={BRAND_INFO.channels.zalo}
+              href={settings.zaloUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackChannelClick({ channel: "zalo", source: "driver-footer" })
+              }
               className="inline-flex items-center gap-4 text-body font-normal text-porcelain hover:text-electric-link transition-colors whitespace-nowrap"
             >
-              <span>{copy.zaloSupportLink}</span>
+              <span>Cần hỗ trợ cài đặt? Nhắn Zalo</span>
               <ChevronRight className="h-[15px] w-[15px]" strokeWidth={1.5} />
             </a>
           </div>

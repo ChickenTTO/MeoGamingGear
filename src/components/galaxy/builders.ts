@@ -4,8 +4,10 @@ import {
   ACCRETION_DISK_VERTEX_SHADER,
   ATMOSPHERE_SHELL_FRAGMENT_SHADER,
   ATMOSPHERE_SHELL_VERTEX_SHADER,
+  BAKED_PLANET_VERTEX_SHADER,
   BLACK_HOLE_FRAGMENT_SHADER,
   BLACK_HOLE_VERTEX_SHADER,
+  CHRONOS_PLANET_FRAGMENT_SHADER,
   CRYO_PLANET_FRAGMENT_SHADER,
   DEEP_STARFIELD_FRAGMENT_SHADER,
   DEEP_STARFIELD_VERTEX_SHADER,
@@ -14,15 +16,15 @@ import {
   ENERGY_RING_VERTEX_SHADER,
   GALAXY_STAR_FRAGMENT_SHADER,
   GALAXY_STAR_VERTEX_SHADER,
-  GAS_GIANT_FRAGMENT_SHADER,
-  GAS_GIANT_VERTEX_SHADER,
+  GPU_BELT_FRAGMENT_SHADER,
+  GPU_BELT_VERTEX_SHADER,
+  JET_PARTICLE_VERTEX_SHADER,
   LENSING_HALO_FRAGMENT_SHADER,
   LENSING_HALO_VERTEX_SHADER,
-  MOLTEN_PLANET_FRAGMENT_SHADER,
-  MOLTEN_PLANET_VERTEX_SHADER,
-  MOON_FRAGMENT_SHADER,
+  MOON_PLANET_FRAGMENT_SHADER,
   NEBULA_CLOUD_FRAGMENT_SHADER,
   NEBULA_CLOUD_VERTEX_SHADER,
+  NOVA_PLANET_FRAGMENT_SHADER,
   PLANET_RING_FRAGMENT_SHADER,
   PLANET_RING_VERTEX_SHADER,
   POLAR_JET_FRAGMENT_SHADER,
@@ -30,6 +32,9 @@ import {
   SPIRAL_RIBBON_FRAGMENT_SHADER,
   SPIRAL_RIBBON_VERTEX_SHADER,
 } from "./shaders";
+import type { BakedGalaxyTextures } from "./textures";
+
+export type GalaxyQualityTier = "high" | "balanced" | "lite";
 
 export interface Disposable {
   dispose: () => void;
@@ -42,11 +47,16 @@ export interface GalaxyModelHandles {
   chronosGroup: THREE.Group;
   novaGroup: THREE.Group;
   cryoGroup: THREE.Group;
-  update: (elapsed: number, dt: number, camera: THREE.Camera, reducedMotion: boolean) => void;
+  update: (
+    elapsed: number,
+    dt: number,
+    camera: THREE.Camera,
+    reducedMotion: boolean
+  ) => void;
   setPixelRatio: (dpr: number) => void;
+  applyQualityTier: (tier: GalaxyQualityTier, bloomActive: boolean) => void;
 }
 
-// Seeded PRNG so the 3D Galaxy composition is artistically balanced & deterministic across loads
 function createRng(seed: number) {
   let s = seed >>> 0;
   return () => {
@@ -55,13 +65,14 @@ function createRng(seed: number) {
   };
 }
 
-function getSpiralArmAngle(branchAngle: number, r: number, spinFactor: number): number {
+function getSpiralArmAngle(
+  branchAngle: number,
+  r: number,
+  spinFactor: number
+): number {
   return branchAngle + Math.log(1.0 + r * 0.85) * 2.35 + r * spinFactor * 0.28;
 }
 
-// =============================================================================
-// Helper: Build a Custom 3D Twisted Spiral Nebula Ribbon Geometry
-// =============================================================================
 function createSpiralRibbonGeometry(
   branchAngle: number,
   spinFactor: number,
@@ -81,11 +92,9 @@ function createSpiralRibbonGeometry(
 
     const cx = Math.sin(theta) * r;
     const cz = Math.cos(theta) * r;
-    // Match the 3D S-shaped galactic warp
     const warpY =
       THREE.MathUtils.smoothstep(r, 7.0, 19.5) * Math.sin(theta + 0.6) * 1.1;
 
-    // Outward radial vector and slight 3D roll so the ribbon catches light from low angles too
     const radX = Math.sin(theta);
     const radZ = Math.cos(theta);
     const halfW = baseWidth * (0.45 + t * 1.35);
@@ -94,14 +103,12 @@ function createSpiralRibbonGeometry(
     const sinTilt = Math.sin(tiltAngle);
 
     const vIdx = i * 2;
-    // Inner edge vertex
     positions[vIdx * 3] = cx - radX * halfW * cosTilt;
     positions[vIdx * 3 + 1] = warpY - halfW * sinTilt * 0.45;
     positions[vIdx * 3 + 2] = cz - radZ * halfW * cosTilt;
     uvs[vIdx * 2] = t;
     uvs[vIdx * 2 + 1] = 0;
 
-    // Outer edge vertex
     positions[(vIdx + 1) * 3] = cx + radX * halfW * cosTilt;
     positions[(vIdx + 1) * 3 + 1] = warpY + halfW * sinTilt * 0.45;
     positions[(vIdx + 1) * 3 + 2] = cz + radZ * halfW * cosTilt;
@@ -125,9 +132,6 @@ function createSpiralRibbonGeometry(
   return geom;
 }
 
-// =============================================================================
-// Helper: Build a Distant Miniature 3D Spiral Galaxy for Deep-Field Scale
-// =============================================================================
 function createDistantMiniGalaxy(
   disposables: Disposable[],
   rng: () => number,
@@ -205,41 +209,30 @@ function createDistantMiniGalaxy(
 }
 
 // =============================================================================
-// Master 3D Galaxy Scene Builder
+// Master High-Performance 3D Galaxy Scene Builder (GPU-Baked + GPU-Instanced)
 // =============================================================================
 export function buildGalaxyScene(
   scene: THREE.Scene,
   disposables: Disposable[],
+  textures: BakedGalaxyTextures,
   isMobile: boolean,
   dpr: number
 ): GalaxyModelHandles {
   const rng = createRng(20260742);
   const pixelRatioUniforms: { value: number }[] = [];
 
-  // Master tilted 3D Galaxy coordinate frame
   const galaxyGroup = new THREE.Group();
   galaxyGroup.rotation.set(0.52, 0.0, -0.24);
   galaxyGroup.position.set(0, -0.4, -2.0);
   scene.add(galaxyGroup);
 
-  // ===========================================================================
-  // 0. Dynamic Lighting From the Supermassive Galactic Core
-  // ===========================================================================
-  const coreLightGold = new THREE.PointLight(0xffdfb0, 5.5, 42, 1.35);
+  // Subtle lights for Nova Prime's metallic satellite crystal
+  const coreLightGold = new THREE.PointLight(0xffdfb0, 5.2, 38, 1.35);
   coreLightGold.position.set(0, 0.4, 0);
   galaxyGroup.add(coreLightGold);
 
-  const coreLightCyan = new THREE.PointLight(0x38f2ff, 4.2, 48, 1.3);
-  coreLightCyan.position.set(0, -0.4, 0);
-  galaxyGroup.add(coreLightCyan);
-
-  const hemiLight = new THREE.HemisphereLight(0x7ac8ff, 0x2b124c, 0.85);
+  const hemiLight = new THREE.HemisphereLight(0x7ac8ff, 0x2b124c, 0.8);
   scene.add(hemiLight);
-
-  // Subtle cosmic rim light so instanced 3D asteroids & crystalline moonlets keep chiseled facet definition
-  const rimDirLight = new THREE.DirectionalLight(0x88d4ff, 0.72);
-  rimDirLight.position.set(-14, 10, 18);
-  scene.add(rimDirLight);
 
   // ===========================================================================
   // 1. Supermassive Black Hole Singularity, Gargantua Lensing & Accretion Disk
@@ -247,8 +240,11 @@ export function buildGalaxyScene(
   const coreGroup = new THREE.Group();
   galaxyGroup.add(coreGroup);
 
-  // 1A. Event Horizon Singularity Sphere (high-tessellation solid depth-occluding void core)
-  const bhGeom = new THREE.SphereGeometry(1.12, isMobile ? 56 : 80, isMobile ? 56 : 80);
+  const bhGeom = new THREE.SphereGeometry(
+    1.12,
+    isMobile ? 48 : 72,
+    isMobile ? 48 : 72
+  );
   const bhMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 } },
     vertexShader: BLACK_HOLE_VERTEX_SHADER,
@@ -261,10 +257,12 @@ export function buildGalaxyScene(
   bhMesh.renderOrder = 2;
   coreGroup.add(bhMesh);
 
-  // 1B. Gargantua Gravitational Lensing Halo (billboarded to face camera in 3D)
   const lensGeom = new THREE.PlaneGeometry(7.8, 7.8);
   const lensMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uGlowBoost: { value: 1.4 },
+    },
     vertexShader: LENSING_HALO_VERTEX_SHADER,
     fragmentShader: LENSING_HALO_FRAGMENT_SHADER,
     transparent: true,
@@ -277,13 +275,17 @@ export function buildGalaxyScene(
   lensMesh.renderOrder = 3;
   coreGroup.add(lensMesh);
 
-  // 1C. Primary 3D Swirling Accretion Disk (high-segment XZ plane for silky close-up curvature)
-  const diskGeom = new THREE.RingGeometry(1.26, 5.65, isMobile ? 128 : 192, isMobile ? 28 : 44);
+  const diskGeom = new THREE.RingGeometry(
+    1.26,
+    5.65,
+    isMobile ? 96 : 160,
+    isMobile ? 20 : 32
+  );
   diskGeom.rotateX(-Math.PI / 2);
   const diskMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
-      uIntensity: { value: 0.78 },
+      uIntensity: { value: 0.82 },
     },
     vertexShader: ACCRETION_DISK_VERTEX_SHADER,
     fragmentShader: ACCRETION_DISK_FRAGMENT_SHADER,
@@ -297,8 +299,7 @@ export function buildGalaxyScene(
   diskMesh.renderOrder = 4;
   coreGroup.add(diskMesh);
 
-  // 1D. Secondary Inclined Corona Plasma Ring (gives thick 3D depth even edge-on)
-  const subDiskGeom = new THREE.RingGeometry(1.38, 3.85, 72, 10);
+  const subDiskGeom = new THREE.RingGeometry(1.38, 3.85, 64, 8);
   subDiskGeom.rotateX(-Math.PI / 2);
   const subDiskMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -317,12 +318,26 @@ export function buildGalaxyScene(
   subDiskMesh.rotation.set(0.16, 0.5, -0.11);
   coreGroup.add(subDiskMesh);
 
-  // 1E. Twin 3D Relativistic Polar Plasma Jets (Outer + Tight Inner Core Beams)
+  // Twin Relativistic Polar Plasma Jets
   const jetHeight = 12.2;
-  const topJetGeom = new THREE.CylinderGeometry(1.75, 0.20, jetHeight, 32, 16, true);
-  const botJetGeom = new THREE.CylinderGeometry(0.20, 1.75, jetHeight, 32, 16, true);
-  const topJetCoreGeom = new THREE.CylinderGeometry(0.48, 0.08, jetHeight * 0.82, 20, 10, true);
-  const botJetCoreGeom = new THREE.CylinderGeometry(0.08, 0.48, jetHeight * 0.82, 20, 10, true);
+  const topJetGeom = new THREE.CylinderGeometry(1.75, 0.20, jetHeight, 28, 12, true);
+  const botJetGeom = new THREE.CylinderGeometry(0.20, 1.75, jetHeight, 28, 12, true);
+  const topJetCoreGeom = new THREE.CylinderGeometry(
+    0.48,
+    0.08,
+    jetHeight * 0.82,
+    18,
+    8,
+    true
+  );
+  const botJetCoreGeom = new THREE.CylinderGeometry(
+    0.08,
+    0.48,
+    jetHeight * 0.82,
+    18,
+    8,
+    true
+  );
 
   const topJetMat = new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uDirection: { value: 1.0 } },
@@ -361,84 +376,58 @@ export function buildGalaxyScene(
   botJetCore.position.y = -0.7 - jetHeight * 0.41;
   coreGroup.add(topJet, botJet, topJetCore, botJetCore);
 
-  // 1F. Helical Spiraling Polar Jet Particles
-  const jetParticleCount = isMobile ? 220 : 480;
-  const jpPos = new Float32Array(jetParticleCount * 3);
-  const jpCol = new Float32Array(jetParticleCount * 3);
+  // 100% GPU-Driven Helical Polar Jet Particles (0% CPU loop per frame!)
+  const jetParticleCount = isMobile ? 200 : 420;
+  const jpPos = new Float32Array(jetParticleCount * 3); // dummy bounding anchor
+  const jpSeed = new Float32Array(jetParticleCount * 4);
   const jpScale = new Float32Array(jetParticleCount);
-  const jpPhase = new Float32Array(jetParticleCount);
-  const jpSeeds = new Float32Array(jetParticleCount * 3); // [sign, helixOffset, speed]
-
-  const cJetBase = new THREE.Color("#e0faff");
-  const cJetMid = new THREE.Color("#38f2ff");
-  const cJetTip = new THREE.Color("#8b5cf6");
-  const cTmp = new THREE.Color();
 
   for (let i = 0; i < jetParticleCount; i++) {
-    const i3 = i * 3;
-    const sign = i % 2 === 0 ? 1 : -1;
-    const hNorm = rng();
-    const y = sign * (1.1 + hNorm * 11.2);
-    const radius = 0.14 + hNorm * 1.15 + rng() * 0.18;
-    const theta = hNorm * 14.0 + (i % 2) * Math.PI + rng() * 0.8;
-
-    jpPos[i3] = Math.cos(theta) * radius;
-    jpPos[i3 + 1] = y;
-    jpPos[i3 + 2] = Math.sin(theta) * radius;
-
-    jpSeeds[i3] = sign;
-    jpSeeds[i3 + 1] = theta;
-    jpSeeds[i3 + 2] = 0.18 + rng() * 0.22;
-
-    cTmp.copy(cJetBase).lerp(cJetMid, Math.min(1, hNorm * 1.8));
-    if (hNorm > 0.5) cTmp.lerp(cJetTip, (hNorm - 0.5) * 2.0);
-    jpCol[i3] = cTmp.r;
-    jpCol[i3 + 1] = cTmp.g;
-    jpCol[i3 + 2] = cTmp.b;
-
-    jpScale[i] = 0.9 + rng() * 1.9;
-    jpPhase[i] = rng() * 10;
+    const i4 = i * 4;
+    jpSeed[i4] = i % 2 === 0 ? 1 : -1;
+    jpSeed[i4 + 1] = rng() * Math.PI * 2;
+    jpSeed[i4 + 2] = 0.16 + rng() * 0.22;
+    jpSeed[i4 + 3] = rng();
+    jpScale[i] = 0.85 + rng() * 1.75;
   }
 
   const jetPartGeom = new THREE.BufferGeometry();
-  const jpPosAttr = new THREE.BufferAttribute(jpPos, 3);
-  jetPartGeom.setAttribute("position", jpPosAttr);
-  jetPartGeom.setAttribute("color", new THREE.BufferAttribute(jpCol, 3));
+  jetPartGeom.setAttribute("position", new THREE.BufferAttribute(jpPos, 3));
+  jetPartGeom.setAttribute("aJetSeed", new THREE.BufferAttribute(jpSeed, 4));
   jetPartGeom.setAttribute("aScale", new THREE.BufferAttribute(jpScale, 1));
-  jetPartGeom.setAttribute("aPhase", new THREE.BufferAttribute(jpPhase, 1));
 
   const jetPartMat = new THREE.ShaderMaterial({
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    vertexColors: true,
     transparent: true,
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: dpr },
     },
-    vertexShader: DEEP_STARFIELD_VERTEX_SHADER,
+    vertexShader: JET_PARTICLE_VERTEX_SHADER,
     fragmentShader: DEEP_STARFIELD_FRAGMENT_SHADER,
   });
   pixelRatioUniforms.push(jetPartMat.uniforms.uPixelRatio);
   disposables.push(jetPartGeom, jetPartMat);
   const jetParticles = new THREE.Points(jetPartGeom, jetPartMat);
+  jetParticles.frustumCulled = false;
   coreGroup.add(jetParticles);
 
   // ===========================================================================
-  // 2. Multi-Layered 3D Barred-Spiral Galaxy Disk, Ribbons, Nebulae & Dust
+  // 2. Multi-Layered 3D Barred-Spiral Galaxy Disk, Ribbons, Baked Nebulae & Dust
   // ===========================================================================
-  const spiralCount = isMobile ? 14500 : 32000;
+  const maxSpiralCount = isMobile ? 12000 : 26000;
   const majorArms = 4;
   const maxRadius = 19.5;
   const spinFactor = 0.44;
 
-  const sPos = new Float32Array(spiralCount * 3);
-  const sCol = new Float32Array(spiralCount * 3);
-  const sScale = new Float32Array(spiralCount);
-  const sRand = new Float32Array(spiralCount * 3);
-  const sRadii = new Float32Array(spiralCount);
-  const sTwinkle = new Float32Array(spiralCount);
-  const sTypes = new Float32Array(spiralCount);
+  const sPos = new Float32Array(maxSpiralCount * 3);
+  const sCol = new Float32Array(maxSpiralCount * 3);
+  const sScale = new Float32Array(maxSpiralCount);
+  const sRand = new Float32Array(maxSpiralCount * 3);
+  const sRadii = new Float32Array(maxSpiralCount);
+  const sTwinkle = new Float32Array(maxSpiralCount);
+  const sTypes = new Float32Array(maxSpiralCount);
 
   const cCoreGold = new THREE.Color("#fff4d6");
   const cWarmAmber = new THREE.Color("#ffbe5c");
@@ -447,34 +436,29 @@ export function buildGalaxyScene(
   const cViolet = new THREE.Color("#8b5cf6");
   const cMagenta = new THREE.Color("#f43f8e");
   const cDeepBlue = new THREE.Color("#1e3a8a");
+  const cTmp = new THREE.Color();
 
-  for (let i = 0; i < spiralCount; i++) {
+  for (let i = 0; i < maxSpiralCount; i++) {
     const i3 = i * 3;
     const popRoll = rng();
 
     let radius: number;
-    let baseAngle: number;
     let rx: number;
     let ry: number;
     let rz: number;
 
     if (popRoll < 0.09) {
-      // Population A: Luminous 3D Central Ellipsoidal Bulge & Galactic Bar (kept cleanly outside Event Horizon)
       radius = 2.25 + Math.pow(rng(), 1.35) * 3.8;
-      baseAngle = rng() * Math.PI * 2;
-      // Subtle bar elongation along X axis
-      const barStretchX = 1.32;
-      const barStretchZ = 0.78;
-      sPos[i3] = Math.sin(baseAngle) * radius * barStretchX;
+      const baseAngle = rng() * Math.PI * 2;
+      sPos[i3] = Math.sin(baseAngle) * radius * 1.32;
       sPos[i3 + 1] = 0;
-      sPos[i3 + 2] = Math.cos(baseAngle) * radius * barStretchZ;
+      sPos[i3 + 2] = Math.cos(baseAngle) * radius * 0.78;
 
       const bulgeHeight = Math.exp(-radius * 0.35) * 1.55 + 0.28;
       rx = (rng() - 0.5) * 0.65;
       ry = Math.pow(rng(), 2.3) * (rng() < 0.5 ? 1 : -1) * bulgeHeight;
       rz = (rng() - 0.5) * 0.65;
     } else if (popRoll < 0.14) {
-      // Population B: 3D Spherical Galactic Halo Stars (gives rich vertical 3D parallax!)
       radius = 4.2 + rng() * (maxRadius * 0.85);
       const theta = rng() * Math.PI * 2;
       const phi = Math.acos(2 * rng() - 1);
@@ -486,18 +470,18 @@ export function buildGalaxyScene(
       ry = (rng() - 0.5) * 0.4;
       rz = (rng() - 0.5) * 0.4;
     } else {
-      // Population C: 4 Major Logarithmic Spiral Arms + 2 Inter-Arm Spurs
       const rNorm = Math.pow(rng(), 1.38);
       radius = 2.65 + rNorm * (maxRadius - 2.65);
       const isSpur = rng() < 0.18;
       const armIndex = i % majorArms;
       const branchAngle =
-        (armIndex / majorArms) * Math.PI * 2 + (isSpur ? Math.PI / majorArms : 0);
-      const spiralAngle = Math.log(1.0 + radius * 0.85) * 2.35 + radius * spinFactor * 0.28;
+        (armIndex / majorArms) * Math.PI * 2 +
+        (isSpur ? Math.PI / majorArms : 0);
+      const spiralAngle = getSpiralArmAngle(branchAngle, radius, spinFactor);
 
-      sPos[i3] = Math.sin(branchAngle + spiralAngle) * radius;
+      sPos[i3] = Math.sin(spiralAngle) * radius;
       sPos[i3 + 1] = 0;
-      sPos[i3 + 2] = Math.cos(branchAngle + spiralAngle) * radius;
+      sPos[i3 + 2] = Math.cos(spiralAngle) * radius;
 
       const armSpread = (isSpur ? 0.55 : 0.34) + radius * 0.165;
       rx = Math.pow(rng(), 2.35) * (rng() < 0.5 ? 1 : -1) * armSpread;
@@ -512,16 +496,14 @@ export function buildGalaxyScene(
     sRand[i3 + 1] = ry;
     sRand[i3 + 2] = rz;
 
-    // Astrophysical spectral color mapping
     const t = Math.min(1, radius / maxRadius);
-    if (popRoll < 0.12) {
+    if (popRoll < 0.09) {
       cTmp.copy(cCoreGold).lerp(cWarmAmber, rng() * 0.65);
     } else if (t < 0.22) {
       cTmp.copy(cCoreGold).lerp(cIceCyan, t / 0.22);
     } else if (t < 0.52) {
       cTmp.copy(cIceCyan).lerp(cSapphire, (t - 0.22) / 0.30);
     } else if (t < 0.78) {
-      // Mix ionized H-II magenta nurseries along bright knots
       const isNursery = rng() < 0.24;
       cTmp.copy(cSapphire).lerp(isNursery ? cMagenta : cViolet, (t - 0.52) / 0.26);
     } else {
@@ -570,10 +552,9 @@ export function buildGalaxyScene(
   });
   pixelRatioUniforms.push(spiralMat.uniforms.uPixelRatio);
   disposables.push(spiralGeom, spiralMat);
-  const spiralPoints = new THREE.Points(spiralGeom, spiralMat);
-  galaxyGroup.add(spiralPoints);
+  galaxyGroup.add(new THREE.Points(spiralGeom, spiralMat));
 
-  // 2B. 4 Sculpted 3D Spiral Plasma Nebula Ribbons (Gives genuine 3D sculptural volume)
+  // 4 Sculpted 3D Spiral Plasma Ribbons
   const ribbonMaterials: THREE.ShaderMaterial[] = [];
   const ribbonGroup = new THREE.Group();
   galaxyGroup.add(ribbonGroup);
@@ -593,7 +574,7 @@ export function buildGalaxyScene(
       2.2,
       18.2,
       1.75,
-      isMobile ? 48 : 80
+      isMobile ? 42 : 68
     );
     const palette = ribbonColorSets[arm % ribbonColorSets.length];
     const rMat = new THREE.ShaderMaterial({
@@ -615,13 +596,13 @@ export function buildGalaxyScene(
     ribbonGroup.add(new THREE.Mesh(rGeom, rMat));
   }
 
-  // 2C. Procedural FBM Volumetric Nebula Clouds (Wispy Hubble-style clouds along arms)
-  const nebulaCount = isMobile ? 160 : 340;
-  const nPos = new Float32Array(nebulaCount * 3);
-  const nCol = new Float32Array(nebulaCount * 3);
-  const nScale = new Float32Array(nebulaCount);
-  const nPhase = new Float32Array(nebulaCount);
-  const nRot = new Float32Array(nebulaCount);
+  // Ultra-Fast Pre-Baked Volumetric Nebula Clouds (1 hardware texture lookup!)
+  const maxNebulaCount = isMobile ? 120 : 240;
+  const nPos = new Float32Array(maxNebulaCount * 3);
+  const nCol = new Float32Array(maxNebulaCount * 3);
+  const nScale = new Float32Array(maxNebulaCount);
+  const nPhase = new Float32Array(maxNebulaCount);
+  const nRot = new Float32Array(maxNebulaCount);
 
   const nebulaPalette = [
     new THREE.Color("#00e5ff"),
@@ -632,17 +613,14 @@ export function buildGalaxyScene(
     new THREE.Color("#f59e0b"),
   ];
 
-  for (let i = 0; i < nebulaCount; i++) {
+  for (let i = 0; i < maxNebulaCount; i++) {
     const i3 = i * 3;
     const rn = Math.pow(rng(), 1.15);
     const r = 3.6 + rn * (maxRadius * 0.80);
     const arm = i % majorArms;
     const branchAngle = (arm / majorArms) * Math.PI * 2;
     const angle =
-      branchAngle +
-      Math.log(1.0 + r * 0.85) * 2.35 +
-      r * spinFactor * 0.28 +
-      (rng() - 0.5) * 0.55;
+      getSpiralArmAngle(branchAngle, r, spinFactor) + (rng() - 0.5) * 0.55;
 
     nPos[i3] = Math.sin(angle) * r;
     nPos[i3 + 1] = (rng() - 0.5) * (1.2 + Math.exp(-r * 0.2) * 1.1);
@@ -656,7 +634,7 @@ export function buildGalaxyScene(
     nCol[i3 + 1] = c.g;
     nCol[i3 + 2] = c.b;
 
-    nScale[i] = 11.0 + rng() * 16.0;
+    nScale[i] = 10.5 + rng() * 14.5;
     nPhase[i] = rng() * Math.PI * 2;
     nRot[i] = rng() * Math.PI * 2;
   }
@@ -674,36 +652,35 @@ export function buildGalaxyScene(
     vertexColors: true,
     transparent: true,
     uniforms: {
+      uMap: { value: textures.nebulaMap },
       uTime: { value: 0 },
       uPixelRatio: { value: dpr },
-      uOpacity: { value: 0.10 },
+      uOpacity: { value: 0.11 },
     },
     vertexShader: NEBULA_CLOUD_VERTEX_SHADER,
     fragmentShader: NEBULA_CLOUD_FRAGMENT_SHADER,
   });
   pixelRatioUniforms.push(nebMat.uniforms.uPixelRatio);
   disposables.push(nebGeom, nebMat);
-  galaxyGroup.add(new THREE.Points(nebGeom, nebMat));
+  const nebulaPoints = new THREE.Points(nebGeom, nebMat);
+  galaxyGroup.add(nebulaPoints);
 
-  // 2D. Dark Cosmic Dust Lanes (NormalBlending Absorption for Photographic Depth)
-  const dustCount = isMobile ? 65 : 140;
-  const dPos = new Float32Array(dustCount * 3);
-  const dCol = new Float32Array(dustCount * 3);
-  const dScale = new Float32Array(dustCount);
-  const dPhase = new Float32Array(dustCount);
-  const dRot = new Float32Array(dustCount);
+  // Ultra-Fast Pre-Baked Dark Cosmic Dust Lanes
+  const maxDustCount = isMobile ? 55 : 110;
+  const dPos = new Float32Array(maxDustCount * 3);
+  const dCol = new Float32Array(maxDustCount * 3);
+  const dScale = new Float32Array(maxDustCount);
+  const dPhase = new Float32Array(maxDustCount);
+  const dRot = new Float32Array(maxDustCount);
   const dustColor = new THREE.Color("#060312");
 
-  for (let i = 0; i < dustCount; i++) {
+  for (let i = 0; i < maxDustCount; i++) {
     const i3 = i * 3;
     const r = 3.0 + Math.pow(rng(), 1.1) * 12.5;
     const arm = i % majorArms;
     const branchAngle = (arm / majorArms) * Math.PI * 2;
-    // Offset slightly behind the bright leading edge of each spiral arm
     const angle =
-      branchAngle +
-      Math.log(1.0 + r * 0.85) * 2.35 +
-      r * spinFactor * 0.28 -
+      getSpiralArmAngle(branchAngle, r, spinFactor) -
       0.16 +
       (rng() - 0.5) * 0.22;
 
@@ -715,7 +692,7 @@ export function buildGalaxyScene(
     dCol[i3 + 1] = dustColor.g;
     dCol[i3 + 2] = dustColor.b;
 
-    dScale[i] = 9.0 + rng() * 11.0;
+    dScale[i] = 8.5 + rng() * 10.5;
     dPhase[i] = rng() * Math.PI * 2;
     dRot[i] = rng() * Math.PI * 2;
   }
@@ -733,20 +710,22 @@ export function buildGalaxyScene(
     vertexColors: true,
     transparent: true,
     uniforms: {
+      uMap: { value: textures.nebulaMap },
       uTime: { value: 0 },
       uPixelRatio: { value: dpr },
-      uOpacity: { value: 0.46 },
+      uOpacity: { value: 0.44 },
     },
     vertexShader: NEBULA_CLOUD_VERTEX_SHADER,
     fragmentShader: DUST_LANE_FRAGMENT_SHADER,
   });
   pixelRatioUniforms.push(dustMat.uniforms.uPixelRatio);
   disposables.push(dustGeom, dustMat);
-  galaxyGroup.add(new THREE.Points(dustGeom, dustMat));
+  const dustPoints = new THREE.Points(dustGeom, dustMat);
+  galaxyGroup.add(dustPoints);
 
-  // 2E. 3D Globular Star Clusters Orbiting in the Upper & Lower Galactic Halo
+  // 3D Globular Star Clusters in Galactic Halo
   const clusterCount = isMobile ? 8 : 14;
-  const starsPerCluster = isMobile ? 42 : 68;
+  const starsPerCluster = isMobile ? 36 : 56;
   const gcTotal = clusterCount * starsPerCluster;
   const gcPos = new Float32Array(gcTotal * 3);
   const gcCol = new Float32Array(gcTotal * 3);
@@ -759,7 +738,8 @@ export function buildGalaxyScene(
     const cY = (cIdx % 2 === 0 ? 1 : -1) * (2.6 + rng() * 4.4);
     const cx = Math.cos(cTheta) * cr;
     const cz = Math.sin(cTheta) * cr;
-    const clusterTint = cIdx % 3 === 0 ? cIceCyan : cIdx % 3 === 1 ? cCoreGold : cViolet;
+    const clusterTint =
+      cIdx % 3 === 0 ? cIceCyan : cIdx % 3 === 1 ? cCoreGold : cViolet;
 
     for (let s = 0; s < starsPerCluster; s++) {
       const idx = cIdx * starsPerCluster + s;
@@ -777,7 +757,7 @@ export function buildGalaxyScene(
       gcCol[i3 + 1] = cTmp.g;
       gcCol[i3 + 2] = cTmp.b;
 
-      gcScale[idx] = s === 0 ? 3.2 : 0.65 + rng() * 1.1;
+      gcScale[idx] = s === 0 ? 3.0 : 0.65 + rng() * 1.1;
       gcPhase[idx] = rng() * 10;
     }
   }
@@ -804,11 +784,11 @@ export function buildGalaxyScene(
   const globularClusters = new THREE.Points(gcGeom, gcMat);
   galaxyGroup.add(globularClusters);
 
-  // 2F. Hairline 3D Celestial Orbital Trajectory Rings (Refined Precision Depth)
+  // Hairline 3D Celestial Orbital Trajectory Rings
   const orbitRingConfigs = [
-    { r: 9.6, color: 0x38f2ff, opacity: 0.14, tiltX: 0.08, tiltZ: -0.05 },
-    { r: 11.4, color: 0xec4899, opacity: 0.12, tiltX: -0.1, tiltZ: 0.07 },
-    { r: 14.8, color: 0x8b5cf6, opacity: 0.11, tiltX: 0.14, tiltZ: 0.09 },
+    { r: 11.4, color: 0x38f2ff, opacity: 0.14, tiltX: 0.08, tiltZ: -0.05 },
+    { r: 11.2, color: 0xec4899, opacity: 0.12, tiltX: -0.1, tiltZ: 0.07 },
+    { r: 15.0, color: 0x8b5cf6, opacity: 0.11, tiltX: 0.14, tiltZ: 0.09 },
   ];
   for (const cfg of orbitRingConfigs) {
     const segs = 128;
@@ -832,41 +812,46 @@ export function buildGalaxyScene(
   }
 
   // ===========================================================================
-  // 3. Solid 3D Orbiting Exoplanets, Ring Systems, Moons & 3D Asteroid Belt
+  // 3. HD Pre-Baked 3D Exoplanets, Ring System, Cratered Moon & GPU Belt
   // ===========================================================================
   const coreWorldPos = new THREE.Vector3();
   const planetWorldPos = new THREE.Vector3();
 
-  // --- 3A. HERO PLANET 1: "Chronos" (3D Ringed Gas Giant + Orbiting Moon) ---
-  // Starts on the right/upper-right flank so it frames the Hero stage majestically!
+  // --- 3A. HERO PLANET 1: "Chronos" (Pre-Baked HD Gas Giant + Rings + Moon) ---
   const chronosOrbitPlane = new THREE.Group();
   chronosOrbitPlane.rotation.set(0.08, 0, -0.05);
   galaxyGroup.add(chronosOrbitPlane);
 
   const chronosGroup = new THREE.Group();
   const chronosOrbitRadius = 11.4;
-  const chronosStartAngle = -0.78; // Open right flank cleanly beside the Hero keyboard stage!
+  const chronosStartAngle = -0.78;
   chronosOrbitPlane.add(chronosGroup);
 
   const chronosRadius = 1.42;
   const chronosAxialGroup = new THREE.Group();
-  chronosAxialGroup.rotation.set(0.3, 0.18, 0.36); // Authentic Saturnian axial tilt aligning spin, rings & moon
+  chronosAxialGroup.rotation.set(0.3, 0.18, 0.36);
   chronosGroup.add(chronosAxialGroup);
 
-  const chronosSegs = isMobile ? 64 : 96;
-  const chronosGeom = new THREE.SphereGeometry(chronosRadius, chronosSegs, chronosSegs);
+  const chronosSegs = isMobile ? 56 : 84;
+  const chronosGeom = new THREE.SphereGeometry(
+    chronosRadius,
+    chronosSegs,
+    chronosSegs
+  );
   const chronosMat = new THREE.ShaderMaterial({
     uniforms: {
+      uAlbedoMap: { value: textures.chronosAlbedo },
+      uNormalMap: { value: textures.chronosNormal },
       uTime: { value: 0 },
       uLightPos: { value: new THREE.Vector3() },
     },
-    vertexShader: GAS_GIANT_VERTEX_SHADER,
-    fragmentShader: GAS_GIANT_FRAGMENT_SHADER,
+    vertexShader: BAKED_PLANET_VERTEX_SHADER,
+    fragmentShader: CHRONOS_PLANET_FRAGMENT_SHADER,
   });
   const chronosMesh = new THREE.Mesh(chronosGeom, chronosMat);
   chronosAxialGroup.add(chronosMesh);
 
-  const chronosAtmoGeom = new THREE.SphereGeometry(chronosRadius * 1.11, 56, 56);
+  const chronosAtmoGeom = new THREE.SphereGeometry(chronosRadius * 1.11, 48, 48);
   const chronosAtmoMat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(0x38f2ff) },
@@ -880,12 +865,16 @@ export function buildGalaxyScene(
     blending: THREE.AdditiveBlending,
     side: THREE.BackSide,
   });
-  const chronosAtmo = new THREE.Mesh(chronosAtmoGeom, chronosAtmoMat);
-  chronosAxialGroup.add(chronosAtmo);
+  chronosAxialGroup.add(new THREE.Mesh(chronosAtmoGeom, chronosAtmoMat));
 
   const ringInner = chronosRadius * 1.38;
   const ringOuter = chronosRadius * 2.72;
-  const chronosRingGeom = new THREE.RingGeometry(ringInner, ringOuter, isMobile ? 160 : 256, 8);
+  const chronosRingGeom = new THREE.RingGeometry(
+    ringInner,
+    ringOuter,
+    isMobile ? 140 : 220,
+    6
+  );
   const chronosRingMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -905,17 +894,19 @@ export function buildGalaxyScene(
   chronosRing.rotation.x = Math.PI / 2;
   chronosAxialGroup.add(chronosRing);
 
-  // Orbiting HD 3D Cratered Lunar Moon around Chronos in its equatorial plane
+  // Orbiting Pre-Baked HD Cratered Lunar Moon
   const moonPivot = new THREE.Group();
   chronosAxialGroup.add(moonPivot);
 
-  const moonGeom = new THREE.SphereGeometry(0.28, 48, 48);
+  const moonGeom = new THREE.SphereGeometry(0.28, 40, 40);
   const moonMat = new THREE.ShaderMaterial({
     uniforms: {
+      uAlbedoMap: { value: textures.moonAlbedo },
+      uNormalMap: { value: textures.moonNormal },
       uLightPos: { value: new THREE.Vector3() },
     },
-    vertexShader: GAS_GIANT_VERTEX_SHADER,
-    fragmentShader: MOON_FRAGMENT_SHADER,
+    vertexShader: BAKED_PLANET_VERTEX_SHADER,
+    fragmentShader: MOON_PLANET_FRAGMENT_SHADER,
   });
   const moonMesh = new THREE.Mesh(moonGeom, moonMat);
   moonMesh.position.set(ringOuter + 0.68, 0.14, 0);
@@ -932,32 +923,33 @@ export function buildGalaxyScene(
     moonMat
   );
 
-  // --- 3B. HERO PLANET 2: "Nova Prime" (3D Molten / Crystalline Cyber-World) ---
-  // Starts on the left flank (-X) to balance Chronos across the Hero & page!
+  // --- 3B. HERO PLANET 2: "Nova Prime" (Pre-Baked HD Molten Obsidian World) ---
   const novaOrbitPlane = new THREE.Group();
   novaOrbitPlane.rotation.set(-0.1, 0, 0.07);
   galaxyGroup.add(novaOrbitPlane);
 
   const novaGroup = new THREE.Group();
   const novaOrbitRadius = 11.2;
-  const novaStartAngle = Math.PI - 0.18; // Open mid-left flank balancing Chronos!
+  const novaStartAngle = Math.PI - 0.18;
   novaOrbitPlane.add(novaGroup);
 
   const novaRadius = 1.06;
-  const novaSegs = isMobile ? 64 : 96;
+  const novaSegs = isMobile ? 56 : 84;
   const novaGeom = new THREE.SphereGeometry(novaRadius, novaSegs, novaSegs);
   const novaMat = new THREE.ShaderMaterial({
     uniforms: {
+      uAlbedoMap: { value: textures.novaAlbedo },
+      uNormalMap: { value: textures.novaNormal },
       uTime: { value: 0 },
       uLightPos: { value: new THREE.Vector3() },
     },
-    vertexShader: MOLTEN_PLANET_VERTEX_SHADER,
-    fragmentShader: MOLTEN_PLANET_FRAGMENT_SHADER,
+    vertexShader: BAKED_PLANET_VERTEX_SHADER,
+    fragmentShader: NOVA_PLANET_FRAGMENT_SHADER,
   });
   const novaMesh = new THREE.Mesh(novaGeom, novaMat);
   novaGroup.add(novaMesh);
 
-  const novaAtmoGeom = new THREE.SphereGeometry(novaRadius * 1.11, 48, 48);
+  const novaAtmoGeom = new THREE.SphereGeometry(novaRadius * 1.11, 44, 44);
   const novaAtmoMat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(0xf43f8e) },
@@ -973,12 +965,9 @@ export function buildGalaxyScene(
   });
   novaGroup.add(new THREE.Mesh(novaAtmoGeom, novaAtmoMat));
 
-  // Animated 3D Plasma Orbital Ring + Faceted Metallic Crystalline Moonlet around Nova Prime
-  const novaRingGeom = new THREE.TorusGeometry(1.80, 0.024, 20, 160);
+  const novaRingGeom = new THREE.TorusGeometry(1.80, 0.024, 18, 144);
   const novaRingMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-    },
+    uniforms: { uTime: { value: 0 } },
     vertexShader: ENERGY_RING_VERTEX_SHADER,
     fragmentShader: ENERGY_RING_FRAGMENT_SHADER,
     transparent: true,
@@ -1017,25 +1006,27 @@ export function buildGalaxyScene(
     novaSatMat
   );
 
-  // --- 3C. PLANET 3: "Cryo-7" (3D Ice-Ocean World on Outer Inclined Orbit) ---
+  // --- 3C. PLANET 3: "Cryo-7" (Pre-Baked HD Ice-Ocean World) ---
   const cryoOrbitPlane = new THREE.Group();
   cryoOrbitPlane.rotation.set(0.14, 0, 0.09);
   galaxyGroup.add(cryoOrbitPlane);
 
   const cryoGroup = new THREE.Group();
   const cryoOrbitRadius = 15.0;
-  const cryoStartAngle = 2.15; // Lower-left outer spiral arm (completely clear of Hero headline!)
+  const cryoStartAngle = 2.15;
   cryoOrbitPlane.add(cryoGroup);
 
   const cryoRadius = 0.88;
-  const cryoSegs = isMobile ? 56 : 72;
+  const cryoSegs = isMobile ? 48 : 64;
   const cryoGeom = new THREE.SphereGeometry(cryoRadius, cryoSegs, cryoSegs);
   const cryoMat = new THREE.ShaderMaterial({
     uniforms: {
+      uAlbedoMap: { value: textures.cryoAlbedo },
+      uNormalMap: { value: textures.cryoNormal },
       uTime: { value: 0 },
       uLightPos: { value: new THREE.Vector3() },
     },
-    vertexShader: GAS_GIANT_VERTEX_SHADER,
+    vertexShader: BAKED_PLANET_VERTEX_SHADER,
     fragmentShader: CRYO_PLANET_FRAGMENT_SHADER,
   });
   const cryoMesh = new THREE.Mesh(cryoGeom, cryoMat);
@@ -1058,91 +1049,94 @@ export function buildGalaxyScene(
   cryoGroup.add(new THREE.Mesh(cryoAtmoGeom, cryoAtmoMat));
   disposables.push(cryoGeom, cryoMat, cryoAtmoGeom, cryoAtmoMat);
 
-  // --- 3D. Instanced HD Craggy Asteroid Belt & Micro Ice-Crystal Glints (2 Draw Calls!) ---
-  const rockCount = isMobile ? 240 : 560;
-  // Higher-subdivision craggy asteroid geometry (162 vertices) with multi-frequency rocky ridges & impact basins
-  const rockGeom = new THREE.IcosahedronGeometry(0.068, isMobile ? 1 : 2);
-  const rockPosAttr = rockGeom.getAttribute("position");
-  for (let v = 0; v < rockPosAttr.count; v++) {
-    const vx = rockPosAttr.getX(v);
-    const vy = rockPosAttr.getY(v);
-    const vz = rockPosAttr.getZ(v);
+  // --- 3D. 100% GPU-Driven Instanced Craggy Asteroids & Space Crystals (0% CPU!) ---
+  const maxRockCount = isMobile ? 220 : 520;
+  const baseRock = new THREE.IcosahedronGeometry(0.068, isMobile ? 1 : 2);
+  const rPosAttr = baseRock.getAttribute("position");
+  for (let v = 0; v < rPosAttr.count; v++) {
+    const vx = rPosAttr.getX(v);
+    const vy = rPosAttr.getY(v);
+    const vz = rPosAttr.getZ(v);
     const macro = Math.sin(vx * 36.0 + vy * 28.0) * Math.cos(vz * 34.0);
     const micro = Math.sin(vx * 84.0 - vz * 68.0) * Math.sin(vy * 76.0);
     const jag = 0.80 + 0.28 * macro + 0.12 * micro;
-    rockPosAttr.setXYZ(v, vx * jag, vy * jag, vz * jag);
+    rPosAttr.setXYZ(v, vx * jag, vy * jag, vz * jag);
   }
-  rockGeom.computeVertexNormals();
+  const facetedRock = baseRock.toNonIndexed();
+  facetedRock.computeVertexNormals();
+  baseRock.dispose();
 
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: 0x8694b4,
-    emissive: 0x101c30,
-    emissiveIntensity: 0.24,
-    roughness: 0.68,
-    metalness: 0.45,
-    flatShading: true,
-  });
-  const rockInst = new THREE.InstancedMesh(rockGeom, rockMat, rockCount);
-  rockInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const rockInstGeom = new THREE.InstancedBufferGeometry();
+  rockInstGeom.copy(facetedRock as unknown as THREE.InstancedBufferGeometry);
+  facetedRock.dispose();
+  rockInstGeom.instanceCount = maxRockCount;
 
-  const rockOrbitData: {
-    radius: number;
-    angle: number;
-    speed: number;
-    yOffset: number;
-    sx: number;
-    sy: number;
-    sz: number;
-    rotX: number;
-    rotY: number;
-    rotZ: number;
-    spinX: number;
-    spinY: number;
-  }[] = [];
+  const rockOrbits = new Float32Array(maxRockCount * 4);
+  const rockSpins = new Float32Array(maxRockCount * 4);
+  const rockScales = new Float32Array(maxRockCount * 3);
+  const rockColors = new Float32Array(maxRockCount * 3);
 
-  const rockColor = new THREE.Color();
-  for (let i = 0; i < rockCount; i++) {
+  for (let i = 0; i < maxRockCount; i++) {
+    const i4 = i * 4;
+    const i3 = i * 3;
     const r = 6.4 + rng() * 11.2;
-    const angle = rng() * Math.PI * 2;
-    const speed = (0.042 + rng() * 0.032) * (9.0 / Math.max(r, 4.0));
-    const yOffset = (rng() - 0.5) * (1.2 + r * 0.055);
+    rockOrbits[i4] = r;
+    rockOrbits[i4 + 1] = rng() * Math.PI * 2;
+    rockOrbits[i4 + 2] = (0.042 + rng() * 0.032) * (9.0 / Math.max(r, 4.0));
+    rockOrbits[i4 + 3] = (rng() - 0.5) * (1.2 + r * 0.055);
+
+    rockSpins[i4] = rng() * Math.PI * 2;
+    rockSpins[i4 + 1] = rng() * Math.PI * 2;
+    rockSpins[i4 + 2] = (rng() - 0.5) * 1.1;
+    rockSpins[i4 + 3] = (rng() - 0.5) * 1.2;
+
     const baseS = 0.42 + Math.pow(rng(), 2.4) * 1.45;
-    rockOrbitData.push({
-      radius: r,
-      angle,
-      speed,
-      yOffset,
-      sx: baseS * (0.7 + rng() * 0.65),
-      sy: baseS * (0.55 + rng() * 0.65),
-      sz: baseS * (0.7 + rng() * 0.65),
-      rotX: rng() * Math.PI * 2,
-      rotY: rng() * Math.PI * 2,
-      rotZ: rng() * Math.PI * 2,
-      spinX: (rng() - 0.5) * 1.1,
-      spinY: (rng() - 0.5) * 1.2,
-    });
-    rockColor.setHSL(0.60 + (rng() - 0.5) * 0.12, 0.22, 0.36 + rng() * 0.22);
-    rockInst.setColorAt(i, rockColor);
+    rockScales[i3] = baseS * (0.7 + rng() * 0.65);
+    rockScales[i3 + 1] = baseS * (0.55 + rng() * 0.65);
+    rockScales[i3 + 2] = baseS * (0.7 + rng() * 0.65);
+
+    cTmp.setHSL(0.60 + (rng() - 0.5) * 0.12, 0.24, 0.42 + rng() * 0.22);
+    rockColors[i3] = cTmp.r;
+    rockColors[i3 + 1] = cTmp.g;
+    rockColors[i3 + 2] = cTmp.b;
   }
-  if (rockInst.instanceColor) rockInst.instanceColor.needsUpdate = true;
-  galaxyGroup.add(rockInst);
 
-  // Delicate glistening micro ice-shards orbiting in the Kuiper/spiral belt (subtle astronomical glints)
-  const crystalCount = isMobile ? 70 : 160;
-  const crystalGeom = new THREE.OctahedronGeometry(0.042, 0);
-  crystalGeom.scale(0.62, 1.45, 0.62);
-  const crystalMat = new THREE.MeshStandardMaterial({
-    color: 0x99f6ff,
-    emissive: 0x22d3ee,
-    emissiveIntensity: 0.55,
-    roughness: 0.22,
-    metalness: 0.72,
-    flatShading: true,
+  rockInstGeom.setAttribute("aOrbit", new THREE.InstancedBufferAttribute(rockOrbits, 4));
+  rockInstGeom.setAttribute("aSpin", new THREE.InstancedBufferAttribute(rockSpins, 4));
+  rockInstGeom.setAttribute("aInstScale", new THREE.InstancedBufferAttribute(rockScales, 3));
+  rockInstGeom.setAttribute("aInstColor", new THREE.InstancedBufferAttribute(rockColors, 3));
+
+  const rockGpuMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uLightPos: { value: new THREE.Vector3() },
+      uEmissive: { value: 0.06 },
+    },
+    vertexShader: GPU_BELT_VERTEX_SHADER,
+    fragmentShader: GPU_BELT_FRAGMENT_SHADER,
   });
-  const crystalInst = new THREE.InstancedMesh(crystalGeom, crystalMat, crystalCount);
-  crystalInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const rockMesh = new THREE.Mesh(rockInstGeom, rockGpuMat);
+  rockMesh.frustumCulled = false;
+  galaxyGroup.add(rockMesh);
 
-  const crystalOrbitData: typeof rockOrbitData = [];
+  // GPU-Driven Luminous Space Crystal Shards
+  const maxCrystalCount = isMobile ? 65 : 140;
+  const baseCrystal = new THREE.OctahedronGeometry(0.042, 0);
+  baseCrystal.scale(0.62, 1.45, 0.62);
+  const facetedCrystal = baseCrystal.toNonIndexed();
+  facetedCrystal.computeVertexNormals();
+  baseCrystal.dispose();
+
+  const crystalInstGeom = new THREE.InstancedBufferGeometry();
+  crystalInstGeom.copy(facetedCrystal as unknown as THREE.InstancedBufferGeometry);
+  facetedCrystal.dispose();
+  crystalInstGeom.instanceCount = maxCrystalCount;
+
+  const crOrbits = new Float32Array(maxCrystalCount * 4);
+  const crSpins = new Float32Array(maxCrystalCount * 4);
+  const crScales = new Float32Array(maxCrystalCount * 3);
+  const crColors = new Float32Array(maxCrystalCount * 3);
+
   const crystalPalette = [
     new THREE.Color("#38f2ff"),
     new THREE.Color("#a855f7"),
@@ -1150,42 +1144,63 @@ export function buildGalaxyScene(
     new THREE.Color("#fde047"),
   ];
 
-  for (let i = 0; i < crystalCount; i++) {
+  for (let i = 0; i < maxCrystalCount; i++) {
+    const i4 = i * 4;
+    const i3 = i * 3;
     const r = 5.4 + rng() * 11.8;
     const arm = i % majorArms;
-    const angle = (arm / majorArms) * Math.PI * 2 + Math.log(1.0 + r * 0.85) * 2.35 + (rng() - 0.5) * 0.9;
-    const speed = (0.055 + rng() * 0.035) * (8.5 / Math.max(r, 4.0));
-    const yOffset = (rng() - 0.5) * 1.4;
+    crOrbits[i4] = r;
+    crOrbits[i4 + 1] =
+      (arm / majorArms) * Math.PI * 2 +
+      Math.log(1.0 + r * 0.85) * 2.35 +
+      (rng() - 0.5) * 0.9;
+    crOrbits[i4 + 2] = (0.055 + rng() * 0.035) * (8.5 / Math.max(r, 4.0));
+    crOrbits[i4 + 3] = (rng() - 0.5) * 1.4;
+
+    crSpins[i4] = rng() * Math.PI * 2;
+    crSpins[i4 + 1] = rng() * Math.PI * 2;
+    crSpins[i4 + 2] = (rng() - 0.5) * 1.4;
+    crSpins[i4 + 3] = (rng() - 0.5) * 1.6;
+
     const s = 0.52 + rng() * 0.88;
-    crystalOrbitData.push({
-      radius: r,
-      angle,
-      speed,
-      yOffset,
-      sx: s,
-      sy: s * (1.0 + rng() * 0.5),
-      sz: s,
-      rotX: rng() * Math.PI * 2,
-      rotY: rng() * Math.PI * 2,
-      rotZ: rng() * Math.PI * 2,
-      spinX: (rng() - 0.5) * 1.4,
-      spinY: (rng() - 0.5) * 1.6,
-    });
-    crystalInst.setColorAt(i, crystalPalette[i % crystalPalette.length]);
+    crScales[i3] = s;
+    crScales[i3 + 1] = s * (1.0 + rng() * 0.5);
+    crScales[i3 + 2] = s;
+
+    const cc = crystalPalette[i % crystalPalette.length];
+    crColors[i3] = cc.r;
+    crColors[i3 + 1] = cc.g;
+    crColors[i3 + 2] = cc.b;
   }
-  if (crystalInst.instanceColor) crystalInst.instanceColor.needsUpdate = true;
-  galaxyGroup.add(crystalInst);
 
-  disposables.push(rockGeom, rockMat, crystalGeom, crystalMat);
+  crystalInstGeom.setAttribute("aOrbit", new THREE.InstancedBufferAttribute(crOrbits, 4));
+  crystalInstGeom.setAttribute("aSpin", new THREE.InstancedBufferAttribute(crSpins, 4));
+  crystalInstGeom.setAttribute("aInstScale", new THREE.InstancedBufferAttribute(crScales, 3));
+  crystalInstGeom.setAttribute("aInstColor", new THREE.InstancedBufferAttribute(crColors, 3));
+
+  const crystalGpuMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uLightPos: { value: new THREE.Vector3() },
+      uEmissive: { value: 0.48 },
+    },
+    vertexShader: GPU_BELT_VERTEX_SHADER,
+    fragmentShader: GPU_BELT_FRAGMENT_SHADER,
+  });
+  const crystalMesh = new THREE.Mesh(crystalInstGeom, crystalGpuMat);
+  crystalMesh.frustumCulled = false;
+  galaxyGroup.add(crystalMesh);
+
+  disposables.push(rockInstGeom, rockGpuMat, crystalInstGeom, crystalGpuMat);
 
   // ===========================================================================
-  // 4. Deep Cosmos: 360° Starfield Dome, 2 Distant Companion Galaxies & Comets
+  // 4. Deep Cosmos: 360° Starfield Dome, 2 Companion Galaxies & Shooting Comets
   // ===========================================================================
-  const deepCount = isMobile ? 2000 : 4200;
-  const dsPos = new Float32Array(deepCount * 3);
-  const dsCol = new Float32Array(deepCount * 3);
-  const dsScale = new Float32Array(deepCount);
-  const dsPhase = new Float32Array(deepCount);
+  const maxDeepCount = isMobile ? 1800 : 3800;
+  const dsPos = new Float32Array(maxDeepCount * 3);
+  const dsCol = new Float32Array(maxDeepCount * 3);
+  const dsScale = new Float32Array(maxDeepCount);
+  const dsPhase = new Float32Array(maxDeepCount);
 
   const deepPalette = [
     new THREE.Color("#ffffff"),
@@ -1196,7 +1211,7 @@ export function buildGalaxyScene(
     new THREE.Color("#fbcfe8"),
   ];
 
-  for (let i = 0; i < deepCount; i++) {
+  for (let i = 0; i < maxDeepCount; i++) {
     const i3 = i * 3;
     const r = 44 + rng() * 72;
     const theta = rng() * Math.PI * 2;
@@ -1237,11 +1252,10 @@ export function buildGalaxyScene(
   const deepStars = new THREE.Points(deepGeom, deepMat);
   scene.add(deepStars);
 
-  // 2 Distant Companion Spiral Galaxies floating far in deep space
   const mini1 = createDistantMiniGalaxy(
     disposables,
     rng,
-    isMobile ? 450 : 900,
+    isMobile ? 420 : 800,
     4.6,
     "#ffe8b3",
     "#6366f1",
@@ -1255,7 +1269,7 @@ export function buildGalaxyScene(
   const mini2 = createDistantMiniGalaxy(
     disposables,
     rng,
-    isMobile ? 380 : 750,
+    isMobile ? 360 : 680,
     3.6,
     "#7ef9ff",
     "#ec4899",
@@ -1267,7 +1281,7 @@ export function buildGalaxyScene(
   pixelRatioUniforms.push(mini2.mat.uniforms.uPixelRatio);
   const distantGalaxies = [mini1.group, mini2.group];
 
-  // 4 Luminous 3D Shooting Comets (bright head sphere + tapered tail line)
+  // Shooting Comets
   interface CometObj {
     group: THREE.Group;
     headMat: THREE.MeshBasicMaterial;
@@ -1283,7 +1297,7 @@ export function buildGalaxyScene(
   }
 
   const comets: CometObj[] = [];
-  const cometCount = isMobile ? 2 : 4;
+  const cometCount = isMobile ? 2 : 3;
   const cometHeadGeom = new THREE.SphereGeometry(0.085, 8, 8);
   disposables.push(cometHeadGeom);
 
@@ -1297,8 +1311,7 @@ export function buildGalaxyScene(
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    const headMesh = new THREE.Mesh(cometHeadGeom, headMat);
-    group.add(headMesh);
+    group.add(new THREE.Mesh(cometHeadGeom, headMat));
 
     const tGeom = new THREE.BufferGeometry();
     tGeom.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
@@ -1325,7 +1338,7 @@ export function buildGalaxyScene(
       length: 3.4,
       progress: 0,
       active: false,
-      cooldown: 1.5 + i * 2.8,
+      cooldown: 1.5 + i * 3.0,
     });
   }
 
@@ -1346,9 +1359,61 @@ export function buildGalaxyScene(
   };
 
   // ===========================================================================
-  // Reusable Scratch Objects for Zero-GC Per-Frame Updates
+  // Dynamic Zero-Rebuild Quality Tier Control
   // ===========================================================================
-  const dummy = new THREE.Object3D();
+  const applyQualityTier = (tier: GalaxyQualityTier, bloomActive: boolean) => {
+    // Boost built-in shader halo gently when Bloom pass is bypassed so direct WebGL looks rich & luminous
+    lensMat.uniforms.uGlowBoost.value = bloomActive ? 1.0 : 1.75;
+    diskMat.uniforms.uIntensity.value = bloomActive ? 0.80 : 0.94;
+
+    if (tier === "high") {
+      spiralGeom.setDrawRange(0, maxSpiralCount);
+      deepGeom.setDrawRange(0, maxDeepCount);
+      nebGeom.setDrawRange(0, maxNebulaCount);
+      dustGeom.setDrawRange(0, maxDustCount);
+      rockInstGeom.instanceCount = maxRockCount;
+      crystalInstGeom.instanceCount = maxCrystalCount;
+      nebulaPoints.visible = true;
+      dustPoints.visible = true;
+      ribbonGroup.visible = true;
+      globularClusters.visible = true;
+      subDiskMesh.visible = true;
+      mini1.group.visible = true;
+      mini2.group.visible = true;
+    } else if (tier === "balanced") {
+      spiralGeom.setDrawRange(0, Math.floor(maxSpiralCount * 0.56));
+      deepGeom.setDrawRange(0, Math.floor(maxDeepCount * 0.65));
+      nebGeom.setDrawRange(0, Math.floor(maxNebulaCount * 0.60));
+      dustGeom.setDrawRange(0, Math.floor(maxDustCount * 0.55));
+      rockInstGeom.instanceCount = Math.floor(maxRockCount * 0.55);
+      crystalInstGeom.instanceCount = Math.floor(maxCrystalCount * 0.55);
+      nebulaPoints.visible = true;
+      dustPoints.visible = true;
+      ribbonGroup.visible = true;
+      globularClusters.visible = true;
+      subDiskMesh.visible = true;
+      mini1.group.visible = true;
+      mini2.group.visible = true;
+    } else {
+      // "lite" — ultra-smooth on integrated GPUs & older laptops/phones while keeping full 3D planets & Black Hole!
+      spiralGeom.setDrawRange(0, Math.floor(maxSpiralCount * 0.30));
+      deepGeom.setDrawRange(0, Math.floor(maxDeepCount * 0.40));
+      nebGeom.setDrawRange(0, Math.floor(maxNebulaCount * 0.30));
+      rockInstGeom.instanceCount = Math.floor(maxRockCount * 0.25);
+      crystalInstGeom.instanceCount = Math.floor(maxCrystalCount * 0.25);
+      nebulaPoints.visible = true;
+      dustPoints.visible = false;
+      ribbonGroup.visible = false;
+      globularClusters.visible = false;
+      subDiskMesh.visible = false;
+      mini1.group.visible = false;
+      mini2.group.visible = false;
+    }
+  };
+
+  // ===========================================================================
+  // Zero-Allocation Per-Frame Update (Zero Asteroid/Jet CPU Loops!)
+  // ===========================================================================
   const invParentQuat = new THREE.Quaternion();
 
   const update = (
@@ -1357,7 +1422,6 @@ export function buildGalaxyScene(
     camera: THREE.Camera,
     reducedMotion: boolean
   ) => {
-    // Update shader time uniforms
     bhMat.uniforms.uTime.value = elapsed;
     lensMat.uniforms.uTime.value = elapsed;
     diskMat.uniforms.uTime.value = elapsed;
@@ -1370,26 +1434,30 @@ export function buildGalaxyScene(
     dustMat.uniforms.uTime.value = elapsed;
     gcMat.uniforms.uTime.value = elapsed;
     deepMat.uniforms.uTime.value = elapsed;
-    mini1.mat.uniforms.uTime.value = elapsed;
-    mini2.mat.uniforms.uTime.value = elapsed;
-    for (const rm of ribbonMaterials) {
-      rm.uniforms.uTime.value = elapsed;
+    rockGpuMat.uniforms.uTime.value = elapsed;
+    crystalGpuMat.uniforms.uTime.value = elapsed;
+    if (mini1.group.visible) mini1.mat.uniforms.uTime.value = elapsed;
+    if (mini2.group.visible) mini2.mat.uniforms.uTime.value = elapsed;
+    if (ribbonGroup.visible) {
+      ribbonGroup.rotation.y = elapsed * 0.038;
+      for (const rm of ribbonMaterials) {
+        rm.uniforms.uTime.value = elapsed;
+      }
     }
 
-    // Subtle differential spin on sculpted spiral ribbons & globular halo
-    ribbonGroup.rotation.y = elapsed * 0.038;
-    globularClusters.rotation.y = elapsed * 0.015;
-    subDiskMesh.rotation.y = elapsed * 0.16;
+    if (globularClusters.visible) globularClusters.rotation.y = elapsed * 0.015;
+    if (subDiskMesh.visible) subDiskMesh.rotation.y = elapsed * 0.16;
 
-    // Billboard Gargantua Lensing Halo accurately in local galaxy space
+    // Billboard Gargantua Lensing Halo accurately inside tilted galaxyGroup
     galaxyGroup.updateMatrixWorld(false);
     galaxyGroup.getWorldQuaternion(invParentQuat).invert();
     lensMesh.quaternion.copy(invParentQuat).multiply(camera.quaternion);
 
-    // Core world position drives real-time directional planet lighting & ring shadows!
     coreGroup.getWorldPosition(coreWorldPos);
+    rockGpuMat.uniforms.uLightPos.value.copy(coreWorldPos);
+    crystalGpuMat.uniforms.uLightPos.value.copy(coreWorldPos);
 
-    // Update Hero Planet 1: Chronos (Ringed Gas Giant)
+    // Update Hero Planet 1: Chronos & Moon
     const chronosAngle = chronosStartAngle + elapsed * 0.036;
     chronosGroup.position.set(
       Math.cos(chronosAngle) * chronosOrbitRadius,
@@ -1398,6 +1466,7 @@ export function buildGalaxyScene(
     );
     chronosMesh.rotation.y = elapsed * 0.16;
     moonPivot.rotation.y = elapsed * 0.55;
+    moonMesh.rotation.y = elapsed * 0.28;
     chronosGroup.updateMatrixWorld(false);
     chronosGroup.getWorldPosition(planetWorldPos);
 
@@ -1408,9 +1477,8 @@ export function buildGalaxyScene(
     chronosRingMat.uniforms.uLightPos.value.copy(coreWorldPos);
     chronosRingMat.uniforms.uPlanetWorldPos.value.copy(planetWorldPos);
     moonMat.uniforms.uLightPos.value.copy(coreWorldPos);
-    moonMesh.rotation.y = elapsed * 0.28;
 
-    // Update Hero Planet 2: Nova Prime (Molten Cyber-World)
+    // Update Hero Planet 2: Nova Prime
     const novaAngle = novaStartAngle + elapsed * 0.028;
     novaGroup.position.set(
       Math.cos(novaAngle) * novaOrbitRadius,
@@ -1422,7 +1490,6 @@ export function buildGalaxyScene(
     novaRingMat.uniforms.uTime.value = elapsed;
     novaSatPivot.rotation.y = -elapsed * 0.72;
     novaSatMesh.rotation.y = elapsed * 1.8;
-
     novaMat.uniforms.uTime.value = elapsed;
     novaMat.uniforms.uLightPos.value.copy(coreWorldPos);
     novaAtmoMat.uniforms.uLightPos.value.copy(coreWorldPos);
@@ -1439,66 +1506,8 @@ export function buildGalaxyScene(
     cryoMat.uniforms.uLightPos.value.copy(coreWorldPos);
     cryoAtmoMat.uniforms.uLightPos.value.copy(coreWorldPos);
 
-    // Update Instanced 3D Asteroids
-    for (let i = 0; i < rockCount; i++) {
-      const d = rockOrbitData[i];
-      const a = d.angle + elapsed * d.speed;
-      dummy.position.set(
-        Math.cos(a) * d.radius,
-        d.yOffset + Math.sin(a * 2.0) * 0.25,
-        Math.sin(a) * d.radius
-      );
-      dummy.rotation.set(
-        d.rotX + elapsed * d.spinX,
-        d.rotY + elapsed * d.spinY,
-        d.rotZ
-      );
-      dummy.scale.set(d.sx, d.sy, d.sz);
-      dummy.updateMatrix();
-      rockInst.setMatrixAt(i, dummy.matrix);
-    }
-    rockInst.instanceMatrix.needsUpdate = true;
-
-    // Update Instanced 3D Space Crystals
-    for (let i = 0; i < crystalCount; i++) {
-      const d = crystalOrbitData[i];
-      const a = d.angle + elapsed * d.speed;
-      dummy.position.set(
-        Math.cos(a) * d.radius,
-        d.yOffset + Math.cos(a * 1.5 + i) * 0.28,
-        Math.sin(a) * d.radius
-      );
-      dummy.rotation.set(
-        d.rotX + elapsed * d.spinX,
-        d.rotY + elapsed * d.spinY,
-        d.rotZ
-      );
-      dummy.scale.set(d.sx, d.sy, d.sz);
-      dummy.updateMatrix();
-      crystalInst.setMatrixAt(i, dummy.matrix);
-    }
-    crystalInst.instanceMatrix.needsUpdate = true;
-
-    // Animate helical plasma particles shooting along both polar jets
+    // Update 3D shooting comets (tiny 3-element loop)
     if (!reducedMotion) {
-      const arr = jpPosAttr.array as Float32Array;
-      for (let i = 0; i < jetParticleCount; i++) {
-        const i3 = i * 3;
-        const sign = jpSeeds[i3];
-        const baseTheta = jpSeeds[i3 + 1];
-        const spd = jpSeeds[i3 + 2];
-        const hNorm = (elapsed * spd + jpPhase[i] * 0.1) % 1.0;
-        const y = sign * (1.05 + hNorm * 11.4);
-        const radius = 0.14 + hNorm * 1.15;
-        const theta = baseTheta + hNorm * 12.0 - elapsed * 1.8;
-
-        arr[i3] = Math.cos(theta) * radius;
-        arr[i3 + 1] = y;
-        arr[i3 + 2] = Math.sin(theta) * radius;
-      }
-      jpPosAttr.needsUpdate = true;
-
-      // Update 3D shooting comets
       for (const c of comets) {
         if (!c.active) {
           c.cooldown -= dt;
@@ -1536,10 +1545,6 @@ export function buildGalaxyScene(
         }
       }
     }
-
-    // Subtle core light breathing
-    coreLightGold.intensity = 5.2 + Math.sin(elapsed * 1.8) * 0.55;
-    coreLightCyan.intensity = 4.0 + Math.cos(elapsed * 1.3) * 0.45;
   };
 
   const setPixelRatio = (nextDpr: number) => {
@@ -1557,5 +1562,6 @@ export function buildGalaxyScene(
     cryoGroup,
     update,
     setPixelRatio,
+    applyQualityTier,
   };
 }

@@ -3,20 +3,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, type PanInfo } from "framer-motion";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useLanguage } from "@/context/LanguageContext";
-import { HIGHLIGHT_SLIDES, PRODUCTS, type Product } from "@/data/products";
-import { getUiCopy, HIGHLIGHT_EN } from "@/data/translations";
+import { trackChannelClick } from "@/lib/tracking";
+import {
+  computeDiscountPercent,
+  getEffectiveChannelUrl,
+  isProductOutOfStock,
+  type HighlightSlideRecord,
+  type ProductRecord,
+  type SiteSettingsRecord,
+} from "@/lib/types";
 import { HardwareVisual } from "./HardwareVisual";
+import { StockStatusBadge } from "./StockStatusBadge";
 import { APPLE_EASE, REVEAL_TRANSITION, VIEWPORT_ONCE } from "./motion";
 
 interface ProductHighlightsCarouselProps {
+  settings: SiteSettingsRecord;
+  products: ProductRecord[];
+  highlightSlides: HighlightSlideRecord[];
   imageAvailability: Record<string, boolean>;
   isModalOpen: boolean;
-  onQuickView: (product: Product) => void;
+  onQuickView: (product: ProductRecord) => void;
 }
 
 interface ResolvedHighlightSlide {
-  product: Product;
+  id: string;
+  product: ProductRecord;
   eyebrow: string;
   description: string;
 }
@@ -24,28 +35,28 @@ interface ResolvedHighlightSlide {
 const AUTOPLAY_DURATION_MS = 2500;
 
 export function ProductHighlightsCarousel({
+  settings,
+  products,
+  highlightSlides,
   imageAvailability,
   isModalOpen,
   onQuickView,
 }: ProductHighlightsCarouselProps) {
-  const { lang } = useLanguage();
-  const copy = getUiCopy(lang).highlights;
-
   const slides = useMemo<ResolvedHighlightSlide[]>(() => {
-    const map = new Map(PRODUCTS.map((p) => [p.id, p]));
-    return HIGHLIGHT_SLIDES.flatMap((cfg) => {
+    const map = new Map(products.map((p) => [p.id, p]));
+    return highlightSlides.flatMap((cfg) => {
       const product = map.get(cfg.productId);
       if (!product) return [];
-      const enOverride = lang === "en" ? HIGHLIGHT_EN[cfg.productId] : undefined;
       return [
         {
+          id: cfg.id,
           product,
-          eyebrow: enOverride?.eyebrow ?? cfg.eyebrow,
-          description: enOverride?.description ?? cfg.description,
+          eyebrow: cfg.eyebrow || product.statusLabel,
+          description: cfg.description || product.shortSummary,
         },
       ];
     });
-  }, [lang]);
+  }, [products, highlightSlides]);
 
   const total = slides.length;
 
@@ -61,7 +72,12 @@ export function ProductHighlightsCarousel({
   const progressBarRef = useRef<HTMLSpanElement>(null);
   const elapsedRef = useRef(0);
 
-  // Pause only when browser tab is backgrounded to avoid runaway timers
+  useEffect(() => {
+    if (activeIndex >= total && total > 0) {
+      setActiveIndex(0);
+    }
+  }, [activeIndex, total]);
+
   useEffect(() => {
     const handleVisibility = () => {
       setIsTabHidden(document.hidden);
@@ -71,33 +87,45 @@ export function ProductHighlightsCarousel({
       document.removeEventListener("visibilitychange", handleVisibility);
   }, []);
 
-  // Include 1 wrap-around peek slide at both ends so previous & next slides visibly peek at every index
   const trackSlides = useMemo(() => {
     if (total === 0) return [];
     const lastSlide = slides[total - 1];
     const firstSlide = slides[0];
     return [
-      { ...lastSlide, realIndex: total - 1, trackKey: `peek-start-${lastSlide.product.id}`, isPeekClone: true },
+      {
+        ...lastSlide,
+        realIndex: total - 1,
+        trackKey: `peek-start-${lastSlide.id}`,
+        isPeekClone: true,
+      },
       ...slides.map((s, idx) => ({
         ...s,
         realIndex: idx,
-        trackKey: `slide-${s.product.id}`,
+        trackKey: `slide-${s.id}`,
         isPeekClone: false,
       })),
-      { ...firstSlide, realIndex: 0, trackKey: `peek-end-${firstSlide.product.id}`, isPeekClone: true },
+      {
+        ...firstSlide,
+        realIndex: 0,
+        trackKey: `peek-end-${firstSlide.id}`,
+        isPeekClone: true,
+      },
     ];
   }, [slides, total]);
 
-  // Measure exact slide width + gap via ResizeObserver for silky drag/spring math with zero layout shift
   useEffect(() => {
     const measure = () => {
       const slideEl = firstSlideRef.current;
       const trackEl = trackRef.current;
       if (!slideEl || !trackEl) return;
       const slideWidth = slideEl.getBoundingClientRect().width;
-      const computedGap = parseFloat(window.getComputedStyle(trackEl).columnGap || "24");
+      const computedGap = parseFloat(
+        window.getComputedStyle(trackEl).columnGap || "24"
+      );
       if (slideWidth > 0) {
-        setStepPx(slideWidth + (Number.isFinite(computedGap) ? computedGap : 24));
+        setStepPx(
+          slideWidth + (Number.isFinite(computedGap) ? computedGap : 24)
+        );
       }
     };
 
@@ -111,7 +139,7 @@ export function ProductHighlightsCarousel({
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, []);
+  }, [total]);
 
   const resetProgressBar = useCallback(() => {
     elapsedRef.current = 0;
@@ -122,6 +150,7 @@ export function ProductHighlightsCarousel({
 
   const goToSlide = useCallback(
     (index: number) => {
+      if (total === 0) return;
       const normalized = ((index % total) + total) % total;
       resetProgressBar();
       setActiveIndex(normalized);
@@ -130,16 +159,17 @@ export function ProductHighlightsCarousel({
   );
 
   const goNext = useCallback(() => {
+    if (total === 0) return;
     resetProgressBar();
     setActiveIndex((prev) => (prev + 1) % total);
   }, [total, resetProgressBar]);
 
   const goPrev = useCallback(() => {
+    if (total === 0) return;
     resetProgressBar();
     setActiveIndex((prev) => (prev - 1 + total) % total);
   }, [total, resetProgressBar]);
 
-  // Keyboard ArrowLeft / ArrowRight navigation when no input/modal is active
   useEffect(() => {
     if (isModalOpen) return;
 
@@ -170,7 +200,6 @@ export function ProductHighlightsCarousel({
   const isAutoplayPaused =
     isUserPaused || isDragging || isModalOpen || isTabHidden;
 
-  // Smooth rAF progress bar synced 1:1 with 5-second auto-play (freezes & resumes cleanly at exact %)
   useEffect(() => {
     if (progressBarRef.current) {
       progressBarRef.current.style.transform = `scaleX(${Math.min(
@@ -235,14 +264,14 @@ export function ProductHighlightsCarousel({
 
   if (total === 0) return null;
 
-  // CSS margin baseline centers slide index 0 (track child 1) at x = 0 with zero SSR/mount shift
-  const targetX = -activeIndex * stepPx;
+  const safeIndex = Math.min(activeIndex, total - 1);
+  const targetX = -safeIndex * stepPx;
 
   return (
     <section
       ref={sectionRef}
       id="diem-noi-bat"
-      aria-label={copy.sectionAria}
+      aria-label="Điểm nổi bật sản phẩm"
       className="relative w-full bg-black/48 backdrop-blur-[3px] border-y border-steel/45 py-[56px] sm:py-[68px] overflow-hidden"
     >
       {/* Section Header */}
@@ -255,16 +284,16 @@ export function ProductHighlightsCarousel({
           className="galaxy-header-scrim flex flex-col sm:flex-row sm:items-end sm:justify-between gap-12"
         >
           <h2 className="galaxy-text-shadow font-sf-pro-display text-[32px] sm:text-[48px] font-semibold leading-[1.08] tracking-[-0.24px] text-porcelain">
-            {copy.title}
+            Điểm nổi bật.
           </h2>
           <p className="galaxy-text-shadow text-body text-porcelain/80 tabular-spec">
-            {String(activeIndex + 1).padStart(2, "0")} /{" "}
-            {String(total).padStart(2, "0")} · {slides[activeIndex].product.name}
+            {String(safeIndex + 1).padStart(2, "0")} /{" "}
+            {String(total).padStart(2, "0")} · {slides[safeIndex].product.name}
           </p>
         </motion.div>
       </div>
 
-      {/* Peeking Carousel Track — sized compactly so header + full card + controls fit cleanly in viewport */}
+      {/* Peeking Carousel Track */}
       <div className="relative w-full overflow-x-clip [--hl-slide-w:calc(100%-32px)] [--hl-gap:16px] sm:[--hl-slide-w:min(80vw,940px)] sm:[--hl-gap:24px]">
         <motion.div
           ref={trackRef}
@@ -288,7 +317,20 @@ export function ProductHighlightsCarousel({
           className="flex w-full items-stretch gap-[var(--hl-gap)] ml-[calc(50%-var(--hl-slide-w)*1.5-var(--hl-gap))] cursor-grab active:cursor-grabbing select-none"
         >
           {trackSlides.map((slide, trackIdx) => {
-            const isActive = !slide.isPeekClone && slide.realIndex === activeIndex;
+            const isActive = !slide.isPeekClone && slide.realIndex === safeIndex;
+            const outOfStock = isProductOutOfStock(slide.product);
+            const shopeeUrl = getEffectiveChannelUrl(
+              slide.product.shopeeUrl,
+              settings.shopeeUrl
+            );
+            const zaloUrl = getEffectiveChannelUrl(
+              slide.product.zaloUrl,
+              settings.zaloUrl
+            );
+            const discountPct = computeDiscountPercent(
+              slide.product.priceDisplay,
+              slide.product.originalPriceDisplay
+            );
 
             return (
               <div
@@ -310,16 +352,20 @@ export function ProductHighlightsCarousel({
                   {/* Top-Center Copy Block */}
                   <motion.div
                     animate={
-                      isActive
-                        ? { opacity: 1, y: 0 }
-                        : { opacity: 0.65, y: 6 }
+                      isActive ? { opacity: 1, y: 0 } : { opacity: 0.65, y: 6 }
                     }
                     transition={{ duration: 0.55, ease: APPLE_EASE }}
                     className="max-w-[680px] mx-auto"
                   >
-                    <p className="text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-copper-new uppercase">
-                      {slide.eyebrow}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-8">
+                      <p className="text-utility-nav font-semibold leading-[16px] tracking-utility-nav text-copper-new uppercase">
+                        {slide.eyebrow}
+                      </p>
+                      <StockStatusBadge
+                        product={slide.product}
+                        showStockCount={settings.showStockCount}
+                      />
+                    </div>
 
                     <h3 className="mt-8 font-sf-pro-display text-[24px] sm:text-[32px] font-semibold leading-[1.15] tracking-[-0.2px] text-porcelain">
                       {slide.product.name}
@@ -330,7 +376,7 @@ export function ProductHighlightsCarousel({
                     </p>
                   </motion.div>
 
-                  {/* Center/Lower Product Visual Stage — compact card height with large inner product framing */}
+                  {/* Product Visual Stage */}
                   <motion.div
                     animate={
                       isActive
@@ -363,20 +409,61 @@ export function ProductHighlightsCarousel({
 
                   {/* Bottom Inline Action Row */}
                   <div className="flex flex-wrap items-center justify-center gap-12 pt-4">
-                    <span className="text-body-strong font-semibold text-porcelain tabular-price mr-4">
-                      {slide.product.priceDisplay}
-                    </span>
+                    <div className="flex items-baseline gap-8 mr-4">
+                      <span className="text-body-strong font-semibold text-porcelain tabular-price">
+                        {slide.product.priceDisplay}
+                      </span>
+                      {slide.product.originalPriceDisplay && (
+                        <span className="text-utility-nav text-ash line-through tabular-price">
+                          {slide.product.originalPriceDisplay}
+                        </span>
+                      )}
+                      {discountPct !== null && (
+                        <span className="rounded-full-5 bg-rose-500/20 border border-rose-400/40 px-6 py-[1px] text-[10px] font-semibold text-rose-300">
+                          -{discountPct}%
+                        </span>
+                      )}
+                    </div>
 
-                    <a
-                      href={slide.product.shopeeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      tabIndex={isActive ? 0 : -1}
-                      className="rgb-hover-cta inline-flex items-center justify-center rounded-full-2 bg-apple-blue px-16 py-7 text-utility-nav font-medium leading-[16px] tracking-utility-nav text-white hover:bg-[#0077ed]"
-                    >
-                      {copy.buyOnShopee}
-                    </a>
+                    {outOfStock ? (
+                      <a
+                        href={zaloUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          trackChannelClick({
+                            productId: slide.product.id,
+                            productName: slide.product.name,
+                            channel: "zalo",
+                            source: "carousel-out-of-stock",
+                          });
+                        }}
+                        tabIndex={isActive ? 0 : -1}
+                        className="rgb-hover-cta inline-flex items-center justify-center rounded-full-2 bg-amber-600 px-16 py-7 text-utility-nav font-medium leading-[16px] tracking-utility-nav text-white hover:bg-amber-500"
+                      >
+                        Đặt trước / Tư vấn Zalo
+                      </a>
+                    ) : (
+                      <a
+                        href={shopeeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          trackChannelClick({
+                            productId: slide.product.id,
+                            productName: slide.product.name,
+                            channel: "shopee",
+                            source: "carousel",
+                          });
+                        }}
+                        tabIndex={isActive ? 0 : -1}
+                        className="rgb-hover-cta inline-flex items-center justify-center rounded-full-2 bg-apple-blue px-16 py-7 text-utility-nav font-medium leading-[16px] tracking-utility-nav text-white hover:bg-[#0077ed]"
+                      >
+                        Mua trên Shopee
+                      </a>
+                    )}
 
                     <button
                       type="button"
@@ -387,7 +474,7 @@ export function ProductHighlightsCarousel({
                       tabIndex={isActive ? 0 : -1}
                       className="rgb-hover-pill inline-flex items-center justify-center rounded-full-5 border border-slate bg-obsidian/75 backdrop-blur-md px-16 py-7 text-utility-nav font-normal leading-[16px] tracking-utility-nav text-porcelain cursor-pointer hover:bg-obsidian/90"
                     >
-                      {copy.quickView}
+                      Xem nhanh
                     </button>
                   </div>
                 </div>
@@ -397,33 +484,31 @@ export function ProductHighlightsCarousel({
         </motion.div>
       </div>
 
-      {/* Bottom Apple-Style Dark Glass Control Bar */}
+      {/* Bottom Control Bar */}
       <div className="mt-20 sm:mt-24 flex items-center justify-center gap-8 sm:gap-12 px-16">
-        {/* Previous Button (<) */}
         <button
           type="button"
           onClick={goPrev}
-          aria-label={copy.prevAria}
+          aria-label="Sản phẩm trước"
           className="rgb-hover-pill inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full-5 bg-[#333336]/75 backdrop-blur-md border border-[#424245] text-porcelain transition-colors hover:bg-[#333336] cursor-pointer"
         >
           <ChevronLeft className="h-[20px] w-[20px]" strokeWidth={1.5} />
         </button>
 
-        {/* Center Pagination Progress Pill */}
         <div
           role="tablist"
-          aria-label={copy.tabsAria}
+          aria-label="Chuyển sản phẩm nổi bật"
           className="inline-flex items-center gap-8 sm:gap-10 rounded-full-5 bg-[#333336]/75 backdrop-blur-md border border-[#424245] px-14 sm:px-20 py-12"
         >
           {slides.map((slide, idx) => {
-            const isDotActive = idx === activeIndex;
+            const isDotActive = idx === safeIndex;
             return (
               <button
-                key={slide.product.id}
+                key={slide.id}
                 type="button"
                 role="tab"
                 aria-selected={isDotActive}
-                aria-label={`${copy.viewItemAria} ${slide.product.name}`}
+                aria-label={`Xem ${slide.product.name}`}
                 onClick={() => goToSlide(idx)}
                 className={`relative h-[8px] rounded-full-5 overflow-hidden transition-[width,background-color] duration-300 ease-out cursor-pointer ${
                   isDotActive
@@ -443,21 +528,19 @@ export function ProductHighlightsCarousel({
           })}
         </div>
 
-        {/* Next Button (>) */}
         <button
           type="button"
           onClick={goNext}
-          aria-label={copy.nextAria}
+          aria-label="Sản phẩm tiếp theo"
           className="rgb-hover-pill inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full-5 bg-[#333336]/75 backdrop-blur-md border border-[#424245] text-porcelain transition-colors hover:bg-[#333336] cursor-pointer"
         >
           <ChevronRight className="h-[20px] w-[20px]" strokeWidth={1.5} />
         </button>
 
-        {/* Play / Pause Circular Button */}
         <button
           type="button"
           onClick={() => setIsUserPaused((prev) => !prev)}
-          aria-label={isUserPaused ? copy.resumeAria : copy.pauseAria}
+          aria-label={isUserPaused ? "Tiếp tục tự động chuyển" : "Tạm dừng tự động chuyển"}
           aria-pressed={isUserPaused}
           className="rgb-hover-pill inline-flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full-5 bg-[#333336]/75 backdrop-blur-md border border-[#424245] text-porcelain transition-colors hover:bg-[#333336] cursor-pointer"
         >

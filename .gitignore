@@ -21,6 +21,11 @@ pnpm-debug.log*
 
 # env files
 .env*
+!.env.example
+
+# local dev fallback database & uploads
+/.data/
+/public/uploads/
 
 # typescript
 *.tsbuildinfo

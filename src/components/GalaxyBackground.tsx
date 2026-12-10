@@ -11,6 +11,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Compass,
   Disc,
+  Gauge,
   Globe,
   Move,
   Orbit,
@@ -25,18 +26,66 @@ import {
   buildGalaxyScene,
   type Disposable,
   type GalaxyModelHandles,
+  type GalaxyQualityTier,
 } from "./galaxy/builders";
+import {
+  detectInitialQualityTier,
+  type GalaxyQualityPreference,
+} from "./galaxy/quality";
+import { bakeGalaxyTextures } from "./galaxy/textures";
 import { APPLE_EASE } from "./motion";
 
 export type GalaxyCameraPreset = "overview" | "blackhole" | "planet" | "arm";
 
 interface GalaxyBackgroundProps {
   explorerMode?: boolean;
+  paused?: boolean;
+  qualityPreference?: GalaxyQualityPreference;
+  onQualityChange?: (pref: GalaxyQualityPreference) => void;
+  onActiveTierChange?: (tier: GalaxyQualityTier) => void;
   onExitExplorer?: () => void;
+}
+
+const QUALITY_ORDER: GalaxyQualityPreference[] = [
+  "auto",
+  "high",
+  "balanced",
+  "lite",
+];
+
+function computeTargetDpr(
+  tier: GalaxyQualityTier,
+  explorerMode: boolean,
+  isMobile: boolean
+): number {
+  const native = window.devicePixelRatio || 1;
+  if (explorerMode) {
+    if (tier === "high") return Math.min(native, isMobile ? 1.5 : 2.0);
+    if (tier === "balanced") return Math.min(native, isMobile ? 1.2 : 1.45);
+    return Math.min(native, 1.0);
+  }
+  // Browsing mode: crisp yet GPU-friendly resolution so scrolling stays butter-smooth
+  if (tier === "high") return Math.min(native, isMobile ? 1.25 : 1.45);
+  if (tier === "balanced") return Math.min(native, isMobile ? 1.0 : 1.15);
+  return Math.min(native, 0.85);
+}
+
+function computeTargetFps(
+  tier: GalaxyQualityTier,
+  explorerMode: boolean
+): number {
+  if (explorerMode) return 60;
+  if (tier === "high") return 42;
+  if (tier === "balanced") return 30;
+  return 24;
 }
 
 export function GalaxyBackground({
   explorerMode = false,
+  paused = false,
+  qualityPreference = "auto",
+  onQualityChange,
+  onActiveTierChange,
   onExitExplorer,
 }: GalaxyBackgroundProps) {
   const { lang } = useLanguage();
@@ -47,15 +96,25 @@ export function GalaxyBackground({
   const [activePreset, setActivePreset] =
     useState<GalaxyCameraPreset>("overview");
   const [isPaused, setIsPaused] = useState(false);
+  const [liveTier, setLiveTier] = useState<GalaxyQualityTier>("balanced");
 
   // Refs synced cleanly into the WebGL rAF loop without recreating the Three.js context
   const explorerModeRef = useRef(explorerMode);
+  const externalPausedRef = useRef(paused);
+  const qualityPrefRef = useRef<GalaxyQualityPreference>(qualityPreference);
+  const onActiveTierChangeRef = useRef(onActiveTierChange);
   const presetRef = useRef<GalaxyCameraPreset>("overview");
   const isPausedRef = useRef(false);
   const presetTriggerRef = useRef(0);
+  const qualityDirtyRef = useRef(false);
+
+  useEffect(() => {
+    onActiveTierChangeRef.current = onActiveTierChange;
+  }, [onActiveTierChange]);
 
   useEffect(() => {
     explorerModeRef.current = explorerMode;
+    qualityDirtyRef.current = true;
     if (explorerMode) {
       setActivePreset("overview");
       presetRef.current = "overview";
@@ -67,10 +126,19 @@ export function GalaxyBackground({
   }, [explorerMode]);
 
   useEffect(() => {
+    externalPausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    qualityPrefRef.current = qualityPreference;
+    qualityDirtyRef.current = true;
+  }, [qualityPreference]);
+
+  useEffect(() => {
     isPausedRef.current = isPaused;
   }, [isPaused]);
 
-  // Escape key & scroll lock while inspecting 3D Galaxy Explorer Mode
+  // Escape key & scroll lock while inspecting MÈO GALAXY 360° Mode
   useEffect(() => {
     if (!explorerMode) return;
     const prevOverflow = document.body.style.overflow;
@@ -92,6 +160,12 @@ export function GalaxyBackground({
     setActivePreset(preset);
     presetRef.current = preset;
     presetTriggerRef.current += 1;
+  };
+
+  const cycleQualityPreference = () => {
+    const idx = QUALITY_ORDER.indexOf(qualityPreference);
+    const next = QUALITY_ORDER[(idx + 1) % QUALITY_ORDER.length];
+    onQualityChange?.(next);
   };
 
   useEffect(() => {
@@ -117,16 +191,25 @@ export function GalaxyBackground({
     }
 
     const isMobile = window.innerWidth < 768;
-    // Full crisp HiDPI rendering (up to 2.0x native pixel ratio on desktop)
-    const getCappedDpr = (w: number) =>
-      Math.min(window.devicePixelRatio || 1, w < 768 ? 1.5 : 2.0);
+    const detectedAutoTier = detectInitialQualityTier(
+      renderer,
+      prefersReducedMotion
+    );
+    let currentAutoTier: GalaxyQualityTier = detectedAutoTier;
+    let activeTier: GalaxyQualityTier =
+      qualityPrefRef.current === "auto"
+        ? currentAutoTier
+        : qualityPrefRef.current;
 
-    let dpr = getCappedDpr(window.innerWidth);
+    setLiveTier(activeTier);
+    onActiveTierChangeRef.current?.(activeTier);
+
+    let dpr = computeTargetDpr(activeTier, explorerModeRef.current, isMobile);
     renderer.setPixelRatio(dpr);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setClearColor(0x020207, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 1.04;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
@@ -145,57 +228,138 @@ export function GalaxyBackground({
     camera.position.set(0.4, 8.2, 20.5);
 
     // =========================================================================
-    // Build Complete 3D Galaxy Model (Black Hole, Spiral Arms, Planets, Belt)
+    // 1. One-Shot GPU Texture Bake + Build Ultra-Fast 3D Galaxy Scene
     // =========================================================================
     const disposables: Disposable[] = [];
+    const bakedTextures = bakeGalaxyTextures(
+      renderer,
+      disposables,
+      !isMobile && activeTier !== "lite"
+    );
     const galaxyModel: GalaxyModelHandles = buildGalaxyScene(
       scene,
       disposables,
+      bakedTextures,
       isMobile,
       dpr
     );
 
     // =========================================================================
-    // HDR Crisp MSAA 4x Post-Processing Pipeline (RenderPass + Tight Bloom + Output)
+    // 2. Lazy-Engaged HDR MSAA Bloom Composer (Active Only in MÈO GALAXY Mode!)
+    //    Browsing mode renders directly to WebGL framebuffer to save ~55% GPU.
     // =========================================================================
-    let composer: EffectComposer | null = null;
-    let bloomPass: UnrealBloomPass | null = null;
-    let msaaRenderTarget: THREE.WebGLRenderTarget | null = null;
-    try {
-      msaaRenderTarget = new THREE.WebGLRenderTarget(
-        Math.floor(window.innerWidth * dpr),
-        Math.floor(window.innerHeight * dpr),
-        {
-          type: THREE.HalfFloatType,
-          samples: isMobile ? 2 : 4,
+    const pipeline: {
+      composer: EffectComposer | null;
+      bloomPass: UnrealBloomPass | null;
+      msaaRenderTarget: THREE.WebGLRenderTarget | null;
+    } = {
+      composer: null,
+      bloomPass: null,
+      msaaRenderTarget: null,
+    };
+
+    const ensureComposer = (samples: number) => {
+      if (pipeline.composer) return;
+      try {
+        const w = window.innerWidth;
+        const h = Math.max(window.innerHeight, 1);
+        pipeline.msaaRenderTarget = new THREE.WebGLRenderTarget(
+          Math.floor(w * dpr),
+          Math.floor(h * dpr),
+          {
+            type: THREE.HalfFloatType,
+            samples,
+          }
+        );
+        pipeline.composer = new EffectComposer(
+          renderer,
+          pipeline.msaaRenderTarget
+        );
+        pipeline.composer.setPixelRatio(dpr);
+        pipeline.composer.setSize(w, h);
+
+        pipeline.composer.addPass(new RenderPass(scene, camera));
+
+        pipeline.bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(w, h),
+          isMobile ? 0.30 : 0.40,
+          0.32,
+          0.78
+        );
+        pipeline.composer.addPass(pipeline.bloomPass);
+        pipeline.composer.addPass(new OutputPass());
+      } catch {
+        pipeline.msaaRenderTarget?.dispose();
+        pipeline.msaaRenderTarget = null;
+        pipeline.composer = null;
+        pipeline.bloomPass = null;
+      }
+    };
+
+    const disposeComposer = () => {
+      pipeline.bloomPass?.dispose();
+      pipeline.composer?.dispose();
+      pipeline.msaaRenderTarget?.dispose();
+      pipeline.bloomPass = null;
+      pipeline.composer = null;
+      pipeline.msaaRenderTarget = null;
+    };
+
+    let useBloomNow = false;
+    let targetFps = computeTargetFps(activeTier, explorerModeRef.current);
+
+    const syncQualityAndPipeline = (forceResize = false) => {
+      const nextTier: GalaxyQualityTier =
+        qualityPrefRef.current === "auto"
+          ? currentAutoTier
+          : qualityPrefRef.current;
+
+      if (nextTier !== activeTier) {
+        activeTier = nextTier;
+        setLiveTier(activeTier);
+        onActiveTierChangeRef.current?.(activeTier);
+      }
+
+      const inExplorer = explorerModeRef.current;
+      const mobileNow = window.innerWidth < 768;
+      const nextDpr = computeTargetDpr(activeTier, inExplorer, mobileNow);
+      const shouldBloom = inExplorer && activeTier !== "lite";
+
+      targetFps = computeTargetFps(activeTier, inExplorer);
+      useBloomNow = shouldBloom;
+
+      if (shouldBloom && !pipeline.composer) {
+        ensureComposer(activeTier === "high" && !mobileNow ? 4 : 2);
+      } else if (!shouldBloom && pipeline.composer) {
+        disposeComposer();
+      }
+
+      if (forceResize || Math.abs(nextDpr - dpr) > 0.01) {
+        dpr = nextDpr;
+        const w = window.innerWidth;
+        const h = Math.max(window.innerHeight, 1);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(w, h);
+        if (pipeline.composer) {
+          pipeline.composer.setPixelRatio(dpr);
+          pipeline.composer.setSize(w, h);
         }
+        if (pipeline.bloomPass) {
+          pipeline.bloomPass.setSize(w, h);
+        }
+        galaxyModel.setPixelRatio(dpr);
+      }
+
+      galaxyModel.applyQualityTier(
+        activeTier,
+        Boolean(useBloomNow && pipeline.composer)
       );
-      composer = new EffectComposer(renderer, msaaRenderTarget);
-      composer.setPixelRatio(dpr);
-      composer.setSize(window.innerWidth, window.innerHeight);
+    };
 
-      const renderPass = new RenderPass(scene, camera);
-      composer.addPass(renderPass);
-
-      bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        isMobile ? 0.30 : 0.40, // tighter bloom strength keeps planet micro-details razor crisp
-        0.32, // tighter bloom radius prevents soft haze around planet edges
-        0.78 // high threshold so only true incandescent HDR highlights bloom
-      );
-      composer.addPass(bloomPass);
-
-      const outputPass = new OutputPass();
-      composer.addPass(outputPass);
-    } catch {
-      msaaRenderTarget?.dispose();
-      msaaRenderTarget = null;
-      composer = null;
-      bloomPass = null;
-    }
+    syncQualityAndPipeline(true);
 
     // =========================================================================
-    // Interactive OrbitControls (Active Only in 3D Galaxy Explorer Mode)
+    // 3. Interactive OrbitControls (Active Only in MÈO GALAXY 360° Mode)
     // =========================================================================
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -225,16 +389,16 @@ export function GalaxyBackground({
     controls.addEventListener("end", handleControlEnd);
 
     // =========================================================================
-    // Cinematic Scroll-Driven 3D Fly-Through Spline (Normal Store Mode)
+    // 4. Cinematic Scroll-Driven 3D Fly-Through Spline (Normal Store Mode)
     // =========================================================================
     const galaxyCenter = galaxyModel.galaxyGroup.position.clone();
     const scrollCamCurve = new THREE.CatmullRomCurve3(
       [
-        new THREE.Vector3(0.4, 8.2, 20.5),   // Hero: grand tilted 3D galaxy + Chronos right, Nova left
-        new THREE.Vector3(8.6, 5.4, 16.4),   // Highlights: gliding toward Ringed Gas Giant
-        new THREE.Vector3(11.4, 2.3, 7.8),   // Products: dramatic low grazing sweep across spiral arms & jets
-        new THREE.Vector3(-8.4, 4.5, 13.8),  // Trust & Driver Hub: sweeping past Nova Prime & Black Hole
-        new THREE.Vector3(-2.4, 11.2, 19.8), // Storefront & Footer: majestic high 3D overview
+        new THREE.Vector3(0.4, 8.2, 20.5),
+        new THREE.Vector3(8.6, 5.4, 16.4),
+        new THREE.Vector3(11.4, 2.3, 7.8),
+        new THREE.Vector3(-8.4, 4.5, 13.8),
+        new THREE.Vector3(-2.4, 11.2, 19.8),
       ],
       false,
       "catmullrom",
@@ -278,19 +442,9 @@ export function GalaxyBackground({
     const handleResize = () => {
       const w = window.innerWidth;
       const h = Math.max(window.innerHeight, 1);
-      dpr = getCappedDpr(w);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(dpr);
-      renderer.setSize(w, h);
-      if (composer) {
-        composer.setPixelRatio(dpr);
-        composer.setSize(w, h);
-      }
-      if (bloomPass) {
-        bloomPass.setSize(w, h);
-      }
-      galaxyModel.setPixelRatio(dpr);
+      syncQualityAndPipeline(true);
     };
 
     const handleContextLost = (e: Event) => {
@@ -304,7 +458,6 @@ export function GalaxyBackground({
     window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("resize", handleResize, { passive: true });
 
-    // Reusable scratch vectors for zero per-frame allocations
     const desiredCamPos = new THREE.Vector3();
     const desiredTarget = new THREE.Vector3();
     const planetWorld = new THREE.Vector3();
@@ -315,11 +468,15 @@ export function GalaxyBackground({
     let wasExplorerMode = explorerModeRef.current;
     let rafId = 0;
     let elapsed = 0;
-    let lastTime = performance.now();
+    let lastRenderTimestamp = performance.now();
+
+    // Adaptive FPS Watchdog state (only steps down in "auto" mode if machine truly struggles)
+    let watchdogFrames = 0;
+    let watchdogStart = performance.now();
+    let consecutiveSlowWindows = 0;
 
     const computePresetPose = (preset: GalaxyCameraPreset) => {
       if (preset === "blackhole") {
-        // Iconic Interstellar Gargantua ~17° grazing angle relative to the tilted galactic plane
         desiredTarget.copy(galaxyCenter);
         desiredCamPos.set(
           galaxyCenter.x + 3.6,
@@ -327,7 +484,6 @@ export function GalaxyBackground({
           galaxyCenter.z + 7.8
         );
       } else if (preset === "planet") {
-        // Cassini-style oblique equatorial showcase of Chronos, its shadow-cast rings, moon & Black Hole in the backdrop!
         galaxyModel.chronosGroup.getWorldPosition(planetWorld);
         planetOutward.subVectors(planetWorld, galaxyCenter).normalize();
         planetTangent.set(-planetOutward.z, 0, planetOutward.x).normalize();
@@ -338,7 +494,6 @@ export function GalaxyBackground({
           .addScaledVector(planetTangent, 2.8)
           .add(new THREE.Vector3(0, 1.35, 0));
       } else if (preset === "arm") {
-        // Sweeping cinematic low-angle glide past molten Nova Prime looking back across the glowing spiral arm toward the Black Hole
         galaxyModel.novaGroup.getWorldPosition(planetWorld);
         planetOutward.subVectors(planetWorld, galaxyCenter).normalize();
         desiredTarget.copy(galaxyCenter).lerp(planetWorld, 0.52);
@@ -347,7 +502,6 @@ export function GalaxyBackground({
           .addScaledVector(planetOutward, 4.8)
           .add(new THREE.Vector3(0, 2.2, 2.4));
       } else {
-        // "overview"
         desiredTarget.copy(galaxyCenter);
         desiredCamPos.set(0.6, 10.6, 22.8);
       }
@@ -355,13 +509,33 @@ export function GalaxyBackground({
 
     const renderFrame = (now: number) => {
       rafId = window.requestAnimationFrame(renderFrame);
-      if (document.hidden) {
-        lastTime = now;
+
+      // Sync dynamic quality/mode toggles immediately
+      if (qualityDirtyRef.current) {
+        qualityDirtyRef.current = false;
+        syncQualityAndPipeline(false);
+        watchdogFrames = 0;
+        watchdogStart = now;
+        consecutiveSlowWindows = 0;
+      }
+
+      // Smart Context Auto-Pause: zero GPU usage when tab hidden or Quick View Modal open!
+      if (document.hidden || (externalPausedRef.current && !explorerModeRef.current)) {
+        lastRenderTimestamp = now;
+        watchdogFrames = 0;
+        watchdogStart = now;
         return;
       }
 
-      const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
-      lastTime = now;
+      // Intelligent FPS cap in browsing mode (e.g. 24-42 FPS while browsing, full 60 FPS in Explorer!)
+      const frameIntervalMs = 1000 / targetFps;
+      const sinceLastMs = now - lastRenderTimestamp;
+      if (targetFps < 58 && sinceLastMs < frameIntervalMs - 1.5) {
+        return;
+      }
+
+      const dt = Math.max(0, Math.min(0.055, sinceLastMs / 1000));
+      lastRenderTimestamp = now;
 
       const isExplorer = explorerModeRef.current;
       const shouldStepTime =
@@ -370,7 +544,7 @@ export function GalaxyBackground({
         elapsed += dt;
       }
 
-      // 1. Update all 3D Galaxy geometry, shaders, planets, rings, shadows, asteroids & jets
+      // Update all 3D Galaxy shaders, planets, rings & shadows (0% asteroid/jet CPU loops!)
       galaxyModel.update(
         elapsed,
         shouldStepTime ? dt : 0,
@@ -378,14 +552,12 @@ export function GalaxyBackground({
         !shouldStepTime
       );
 
-      // Slow cosmic drift of deep starfield dome & companion distant galaxies
       galaxyModel.deepStars.rotation.y = elapsed * 0.008 + smoothScroll * 0.18;
       galaxyModel.deepStars.rotation.x = smoothScroll * 0.09;
       for (const dg of galaxyModel.distantGalaxies) {
-        dg.rotation.y += (shouldStepTime ? dt : 0) * 0.035;
+        if (dg.visible) dg.rotation.y += (shouldStepTime ? dt : 0) * 0.035;
       }
 
-      // 2. Handle Explorer Mode <-> Scroll Showcase Mode transitions
       if (isExplorer !== wasExplorerMode) {
         wasExplorerMode = isExplorer;
         controls.enabled = isExplorer;
@@ -410,7 +582,6 @@ export function GalaxyBackground({
       );
 
       if (isExplorer) {
-        // Trigger smooth flight when user clicks a preset pill
         if (presetTriggerRef.current !== lastHandledPresetTrigger) {
           lastHandledPresetTrigger = presetTriggerRef.current;
           isPresetFlying = true;
@@ -436,7 +607,6 @@ export function GalaxyBackground({
           !userInteractingWithOrbit &&
           shouldStepTime
         ) {
-          // Gently keep tracking the moving ringed gas giant when Planet preset is active
           galaxyModel.chronosGroup.getWorldPosition(planetWorld);
           controls.target.lerp(planetWorld, 1 - Math.exp(-3.0 * dt));
         }
@@ -450,7 +620,6 @@ export function GalaxyBackground({
         controls.update();
         currentLookTarget.copy(controls.target);
       } else {
-        // Showcase Scroll Mode: silky Catmull-Rom 3D fly-through + cursor parallax
         const tScroll = THREE.MathUtils.clamp(smoothScroll, 0, 1);
         scrollCamCurve.getPoint(tScroll, desiredCamPos);
         scrollTargetCurve.getPoint(tScroll, desiredTarget);
@@ -466,19 +635,41 @@ export function GalaxyBackground({
         camera.lookAt(currentLookTarget);
       }
 
-      // 3. Render via HDR Bloom Composer (with clean fallback)
-      if (composer) {
-        composer.render();
+      if (useBloomNow && pipeline.composer) {
+        pipeline.composer.render();
       } else {
         renderer.render(scene, camera);
+      }
+
+      // Rolling FPS Watchdog (auto-downgrades tier gracefully if machine lags in "auto" mode)
+      if (qualityPrefRef.current === "auto" && currentAutoTier !== "lite") {
+        watchdogFrames += 1;
+        const windowMs = now - watchdogStart;
+        if (windowMs >= 2600) {
+          const measuredFps = (watchdogFrames * 1000) / windowMs;
+          const thresholdFps = Math.min(24, targetFps * 0.72);
+          if (measuredFps < thresholdFps) {
+            consecutiveSlowWindows += 1;
+            if (consecutiveSlowWindows >= 2) {
+              currentAutoTier =
+                currentAutoTier === "high" ? "balanced" : "lite";
+              consecutiveSlowWindows = 0;
+              syncQualityAndPipeline(false);
+            }
+          } else {
+            consecutiveSlowWindows = 0;
+          }
+          watchdogFrames = 0;
+          watchdogStart = now;
+        }
       }
     };
 
     // Paint initial frame immediately
     galaxyModel.update(0, 0, camera, false);
     camera.lookAt(currentLookTarget);
-    if (composer) {
-      composer.render();
+    if (useBloomNow && pipeline.composer) {
+      pipeline.composer.render();
     } else {
       renderer.render(scene, camera);
     }
@@ -500,9 +691,7 @@ export function GalaxyBackground({
       for (const item of disposables) {
         item.dispose();
       }
-      bloomPass?.dispose();
-      composer?.dispose();
-      msaaRenderTarget?.dispose();
+      disposeComposer();
       renderer.dispose();
 
       if (renderer.domElement.parentElement === container) {
@@ -521,6 +710,11 @@ export function GalaxyBackground({
     { id: "planet", label: copy.presets.planet, icon: Orbit },
     { id: "arm", label: copy.presets.arm, icon: Sparkles },
   ];
+
+  const qualityLabel =
+    qualityPreference === "auto"
+      ? `${copy.quality.auto} (${copy.quality[liveTier]})`
+      : copy.quality[qualityPreference];
 
   return (
     <div
@@ -557,18 +751,18 @@ export function GalaxyBackground({
         />
       )}
 
-      {/* Minimal Apple Dark Glass HUD when 3D Galaxy Explorer Mode is Active */}
+      {/* Minimal Apple Dark Glass HUD when MÈO GALAXY 360° Mode is Active */}
       <AnimatePresence>
         {explorerMode && (
           <>
-            {/* Top Bar: Title Badge + Exit Button */}
+            {/* Top Bar: Title Badge + Quality Switcher + Exit Button */}
             <motion.div
               key="galaxy-explorer-top"
               initial={{ opacity: 0, y: -14 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -14 }}
               transition={{ duration: 0.36, ease: APPLE_EASE }}
-              className="pointer-events-none fixed inset-x-0 top-0 z-50 flex items-start justify-between gap-12 p-16 sm:p-24"
+              className="pointer-events-none fixed inset-x-0 top-0 z-50 flex flex-wrap items-start justify-between gap-10 p-16 sm:p-24"
             >
               <div className="pointer-events-auto inline-flex flex-col gap-4 rounded-2xl bg-graphite/80 backdrop-blur-[18px] border border-steel/80 px-16 py-10">
                 <div className="inline-flex items-center gap-8">
@@ -586,15 +780,33 @@ export function GalaxyBackground({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => onExitExplorer?.()}
-                aria-label={copy.exitAria}
-                className="rgb-hover-pill pointer-events-auto inline-flex items-center gap-8 rounded-full-5 bg-graphite/85 backdrop-blur-[18px] border border-steel px-16 py-10 text-body font-medium text-porcelain transition-colors hover:bg-carbon cursor-pointer"
-              >
-                <X className="h-[16px] w-[16px]" strokeWidth={1.8} />
-                <span>{copy.exitLabel}</span>
-              </button>
+              <div className="pointer-events-auto flex items-center gap-8">
+                {onQualityChange && (
+                  <button
+                    type="button"
+                    onClick={cycleQualityPreference}
+                    aria-label={copy.quality.switchAria}
+                    title={copy.quality.switchAria}
+                    className="rgb-hover-pill inline-flex items-center gap-6 rounded-full-5 bg-graphite/85 backdrop-blur-[18px] border border-steel px-14 py-10 text-utility-nav sm:text-body font-medium text-porcelain/90 transition-colors hover:bg-carbon hover:text-porcelain cursor-pointer"
+                  >
+                    <Gauge
+                      className="h-[15px] w-[15px] text-[#38f2ff]"
+                      strokeWidth={1.75}
+                    />
+                    <span className="whitespace-nowrap">{qualityLabel}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onExitExplorer?.()}
+                  aria-label={copy.exitAria}
+                  className="rgb-hover-pill inline-flex items-center gap-8 rounded-full-5 bg-graphite/85 backdrop-blur-[18px] border border-steel px-16 py-10 text-body font-medium text-porcelain transition-colors hover:bg-carbon cursor-pointer"
+                >
+                  <X className="h-[16px] w-[16px]" strokeWidth={1.8} />
+                  <span>{copy.exitLabel}</span>
+                </button>
+              </div>
             </motion.div>
 
             {/* Bottom Floating Camera Preset Dock */}

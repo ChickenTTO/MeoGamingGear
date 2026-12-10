@@ -155,6 +155,13 @@ export const UI_COPY = {
         planet: "Hành tinh vòng",
         arm: "Cánh xoắn ốc",
       },
+      quality: {
+        auto: "Tự động",
+        high: "Cao",
+        balanced: "Cân bằng",
+        lite: "Mượt",
+        switchAria: "Chuyển mức chất lượng đồ họa 3D (Tự động / Cao / Cân bằng / Mượt)",
+      },
     },
   },
   en: {
@@ -275,6 +282,13 @@ export const UI_COPY = {
         blackhole: "Black Hole",
         planet: "Ringed Giant",
         arm: "Spiral Arm",
+      },
+      quality: {
+        auto: "Auto",
+        high: "High",
+        balanced: "Balanced",
+        lite: "Smooth",
+        switchAria: "Switch 3D graphics quality (Auto / High / Balanced / Smooth)",
       },
     },
   },
