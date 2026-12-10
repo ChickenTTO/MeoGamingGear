@@ -23,10 +23,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
-  ),
+  metadataBase: new URL(siteUrl),
   title: "MÈO GAMING GEAR — Gõ là thích – Click là mê!",
   description:
     "Chuyên bàn phím cơ, chuột gaming, tai nghe gaming và các sản phẩm Gaming – Nhận Order. Flagship ATK RS7 Air, bảo hành 6 – 12 tháng, giao hàng nhanh/hỏa tốc và hỗ trợ tùy chỉnh tận tình tại Hải Phòng & toàn quốc.",
