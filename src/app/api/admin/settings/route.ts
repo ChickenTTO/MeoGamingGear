@@ -24,6 +24,12 @@ const STRING_FIELDS: (keyof SiteSettingsRecord)[] = [
   "facebookHandle",
   "zaloUrl",
   "driveRootUrl",
+  "videoSectionUrl",
+  "videoSectionKicker",
+  "videoSectionTitle",
+  "videoSectionDescription",
+  "videoSectionCtaLabel",
+  "videoSectionCtaUrl",
 ];
 
 export async function PUT(request: NextRequest) {
@@ -44,6 +50,15 @@ export async function PUT(request: NextRequest) {
     }
     if (typeof body.showStockCount === "boolean") {
       patch.showStockCount = body.showStockCount;
+    }
+    if (typeof body.videoSectionVisible === "boolean") {
+      patch.videoSectionVisible = body.videoSectionVisible;
+    }
+    if (Array.isArray(body.videoSectionHighlights)) {
+      patch.videoSectionHighlights = body.videoSectionHighlights
+        .map((item) => String(item).trim())
+        .filter(Boolean)
+        .slice(0, 8);
     }
 
     const store = getStore();
