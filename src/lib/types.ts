@@ -94,6 +94,14 @@ export interface SiteSettingsRecord {
   zaloUrl: string;
   driveRootUrl: string;
   showStockCount: boolean;
+  videoSectionVisible: boolean;
+  videoSectionUrl: string;
+  videoSectionKicker: string;
+  videoSectionTitle: string;
+  videoSectionDescription: string;
+  videoSectionHighlights: string[];
+  videoSectionCtaLabel: string;
+  videoSectionCtaUrl: string;
   updatedAt?: string;
 }
 

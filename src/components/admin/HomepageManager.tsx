@@ -7,6 +7,7 @@ import {
   Check,
   Eye,
   EyeOff,
+  Film,
   Loader2,
   Plus,
   Sparkles,
@@ -17,6 +18,7 @@ import type {
   ProductRecord,
   SiteSettingsRecord,
 } from "@/lib/types";
+import { AdminVideoUploader } from "./AdminVideoUploader";
 
 interface HomepageManagerProps {
   settings: SiteSettingsRecord;
@@ -42,11 +44,43 @@ export function HomepageManager({
   const [slides, setSlides] = useState<HighlightSlideRecord[]>(highlightSlides);
   const [savingSlides, setSavingSlides] = useState(false);
 
+  const [videoVisible, setVideoVisible] = useState(
+    settings.videoSectionVisible ?? true
+  );
+  const [videoUrl, setVideoUrl] = useState(settings.videoSectionUrl ?? "");
+  const [videoKicker, setVideoKicker] = useState(
+    settings.videoSectionKicker ?? ""
+  );
+  const [videoTitle, setVideoTitle] = useState(
+    settings.videoSectionTitle ?? ""
+  );
+  const [videoDescription, setVideoDescription] = useState(
+    settings.videoSectionDescription ?? ""
+  );
+  const [videoHighlightsText, setVideoHighlightsText] = useState(
+    (settings.videoSectionHighlights ?? []).join("\n")
+  );
+  const [videoCtaLabel, setVideoCtaLabel] = useState(
+    settings.videoSectionCtaLabel ?? ""
+  );
+  const [videoCtaUrl, setVideoCtaUrl] = useState(
+    settings.videoSectionCtaUrl ?? ""
+  );
+  const [savingVideo, setSavingVideo] = useState(false);
+
   useEffect(() => {
     setHeroProductId(settings.heroProductId);
     setHeroStatement(settings.heroStatement);
     setHeroSubtitle(settings.heroSubtitle);
     setHeroPriceLabel(settings.heroPriceLabel);
+    setVideoVisible(settings.videoSectionVisible ?? true);
+    setVideoUrl(settings.videoSectionUrl ?? "");
+    setVideoKicker(settings.videoSectionKicker ?? "");
+    setVideoTitle(settings.videoSectionTitle ?? "");
+    setVideoDescription(settings.videoSectionDescription ?? "");
+    setVideoHighlightsText((settings.videoSectionHighlights ?? []).join("\n"));
+    setVideoCtaLabel(settings.videoSectionCtaLabel ?? "");
+    setVideoCtaUrl(settings.videoSectionCtaUrl ?? "");
   }, [settings]);
 
   useEffect(() => {
@@ -136,14 +170,54 @@ export function HomepageManager({
     }
   }
 
+  async function handleSaveVideoSection(e: FormEvent) {
+    e.preventDefault();
+    setSavingVideo(true);
+    try {
+      const videoSectionHighlights = videoHighlightsText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 8);
+
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          videoSectionVisible: videoVisible,
+          videoSectionUrl: videoUrl,
+          videoSectionKicker: videoKicker,
+          videoSectionTitle: videoTitle,
+          videoSectionDescription: videoDescription,
+          videoSectionHighlights,
+          videoSectionCtaLabel: videoCtaLabel,
+          videoSectionCtaUrl: videoCtaUrl,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || "Lưu khối Video giới thiệu thất bại.");
+      }
+      await onRefresh();
+      onToast("Đã cập nhật khối Video giới thiệu trên trang chủ!", "success");
+    } catch (err) {
+      onToast(
+        err instanceof Error ? err.message : "Lỗi lưu khối Video.",
+        "error"
+      );
+    } finally {
+      setSavingVideo(false);
+    }
+  }
+
   return (
     <div className="space-y-[24px] max-w-[920px]">
       <div>
         <h2 className="text-[22px] font-semibold text-white">
-          Trang chủ &amp; Slide Nổi bật
+          Trang chủ, Slide Nổi bật &amp; Video giới thiệu
         </h2>
         <p className="mt-[4px] text-[13px] text-[#989ba6]">
-          Chọn sản phẩm chủ lực (Flagship) xuất hiện đầu trang và quản lý các slide chạy ngang trong mục Điểm nổi bật.
+          Quản lý sản phẩm Flagship đầu trang, Carousel Điểm nổi bật và khối Video tự chạy kèm lời giới thiệu phía trên Danh mục sản phẩm.
         </p>
       </div>
 
@@ -394,6 +468,147 @@ export function HomepageManager({
           </button>
         </div>
       </div>
+
+      {/* Section 3: Featured Looping Video Showcase */}
+      <form
+        onSubmit={handleSaveVideoSection}
+        className="rounded-[18px] border border-[#22252f] bg-[#111318] p-[20px] space-y-[16px]"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[10px]">
+          <div>
+            <div className="flex items-center gap-[8px]">
+              <Film className="h-[18px] w-[18px] text-sky-400" />
+              <h3 className="text-[16px] font-semibold text-white">
+                3. Video giới thiệu (2 cột: Video trái · Nội dung phải)
+              </h3>
+            </div>
+            <p className="mt-[3px] text-[12px] text-[#8d91a0]">
+              Xuất hiện giữa Carousel Điểm nổi bật và Danh mục sản phẩm. Video tự động phát lặp lại mượt mà không cần bấm nút.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setVideoVisible((prev) => !prev)}
+            className={`inline-flex shrink-0 items-center gap-[6px] rounded-[10px] border px-[12px] py-[7px] text-[12px] font-medium cursor-pointer ${
+              videoVisible
+                ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
+                : "border-[#323645] bg-[#171a22] text-[#989ba6]"
+            }`}
+          >
+            {videoVisible ? (
+              <Eye className="h-[14px] w-[14px]" />
+            ) : (
+              <EyeOff className="h-[14px] w-[14px]" />
+            )}
+            <span>{videoVisible ? "Đang hiển thị" : "Đang ẩn"}</span>
+          </button>
+        </div>
+
+        <AdminVideoUploader
+          label="Tệp video hiển thị bên trái (MP4 / WebM / MOV, tối đa 100MB)"
+          value={videoUrl}
+          onChange={setVideoUrl}
+          helperText="Khuyến nghị tỷ lệ ngang 16:9 (1280×720 hoặc 1920×1080) để hiển thị đẹp nhất trong khung viền RGB."
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
+          <div>
+            <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+              Nhãn nhỏ phía trên tiêu đề (Eyebrow)
+            </label>
+            <input
+              type="text"
+              value={videoKicker}
+              onChange={(e) => setVideoKicker(e.target.value)}
+              placeholder="VD: VIDEO GIỚI THIỆU"
+              className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[14px] text-white outline-none focus:border-[#0071e3]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+              Tiêu đề giới thiệu bên phải
+            </label>
+            <input
+              type="text"
+              value={videoTitle}
+              onChange={(e) => setVideoTitle(e.target.value)}
+              placeholder="VD: Trải nghiệm thực tế cùng Mèo Gaming Gear."
+              className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[14px] text-white outline-none focus:border-[#0071e3]"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+            Nội dung giới thiệu về video (xuống dòng để tách đoạn)
+          </label>
+          <textarea
+            rows={4}
+            value={videoDescription}
+            onChange={(e) => setVideoDescription(e.target.value)}
+            placeholder="Nhập đoạn giới thiệu về video, sản phẩm hoặc trải nghiệm thực tế..."
+            className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[14px] text-white outline-none focus:border-[#0071e3]"
+          />
+        </div>
+
+        <div>
+          <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+            Các ý nổi bật (mỗi dòng 1 ý — để trống nếu không muốn hiển thị)
+          </label>
+          <textarea
+            rows={3}
+            value={videoHighlightsText}
+            onChange={(e) => setVideoHighlightsText(e.target.value)}
+            placeholder={"VD:\nTrải nghiệm thực tế cảm giác gõ & độ phản hồi\nKiểm tra kỹ ngoại quan trước khi giao"}
+            className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[13px] text-white outline-none focus:border-[#0071e3]"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[14px]">
+          <div>
+            <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+              Chữ trên nút hành động (tùy chọn, để trống sẽ ẩn nút)
+            </label>
+            <input
+              type="text"
+              value={videoCtaLabel}
+              onChange={(e) => setVideoCtaLabel(e.target.value)}
+              placeholder="VD: Khám phá sản phẩm"
+              className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[14px] text-white outline-none focus:border-[#0071e3]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[13px] font-medium text-[#d4d6de] mb-[6px]">
+              Đường dẫn khi bấm nút
+            </label>
+            <input
+              type="text"
+              value={videoCtaUrl}
+              onChange={(e) => setVideoCtaUrl(e.target.value)}
+              placeholder="VD: #san-pham hoặc https://shope.ee/..."
+              className="w-full rounded-[10px] border border-[#2b2f3d] bg-[#0b0d11] px-[12px] py-[10px] text-[14px] text-white outline-none focus:border-[#0071e3]"
+            />
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={savingVideo}
+            className="inline-flex items-center gap-[6px] rounded-[11px] bg-[#0071e3] px-[18px] py-[10px] text-[13px] font-semibold text-white hover:bg-[#0077ed] disabled:opacity-60 cursor-pointer"
+          >
+            {savingVideo ? (
+              <Loader2 className="h-[15px] w-[15px] animate-spin" />
+            ) : (
+              <Check className="h-[15px] w-[15px]" />
+            )}
+            <span>Lưu khối Video giới thiệu</span>
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

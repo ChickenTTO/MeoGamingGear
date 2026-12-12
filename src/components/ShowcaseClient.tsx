@@ -15,6 +15,7 @@ import {
 import { Navbar } from "./Navbar";
 import { HeroFlagship } from "./HeroFlagship";
 import { ProductHighlightsCarousel } from "./ProductHighlightsCarousel";
+import { FeaturedVideoSection } from "./FeaturedVideoSection";
 import { ProductShowcase } from "./ProductShowcase";
 import { TrustPillars } from "./TrustPillars";
 import { DriverHub } from "./DriverHub";
@@ -203,6 +204,8 @@ export function ShowcaseClient({ data }: ShowcaseClientProps) {
                 isModalOpen={selectedProduct !== null}
                 onQuickView={setSelectedProduct}
               />
+
+              <FeaturedVideoSection settings={settings} />
 
               <ProductShowcase
                 settings={settings}

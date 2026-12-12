@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import {
   buildFullSeedSnapshot,
   buildSeedAdminUser,
+  buildSeedSettings,
   type LocalDbSnapshot,
 } from "../seed-data";
 import type {
@@ -34,8 +35,42 @@ function ensureLocalDbFile(): LocalDbSnapshot {
   try {
     const raw = fs.readFileSync(DATA_FILE, "utf8");
     const parsed = JSON.parse(raw) as LocalDbSnapshot;
+    let mutated = false;
     if (!parsed.adminUsers || parsed.adminUsers.length === 0) {
       parsed.adminUsers = [buildSeedAdminUser()];
+      mutated = true;
+    }
+    if (
+      parsed.settings &&
+      (parsed.settings.videoSectionUrl === undefined ||
+        parsed.settings.videoSectionVisible === undefined)
+    ) {
+      const defaults = buildSeedSettings();
+      parsed.settings = {
+        ...defaults,
+        ...parsed.settings,
+        videoSectionVisible:
+          parsed.settings.videoSectionVisible ?? defaults.videoSectionVisible,
+        videoSectionUrl:
+          parsed.settings.videoSectionUrl ?? defaults.videoSectionUrl,
+        videoSectionKicker:
+          parsed.settings.videoSectionKicker ?? defaults.videoSectionKicker,
+        videoSectionTitle:
+          parsed.settings.videoSectionTitle ?? defaults.videoSectionTitle,
+        videoSectionDescription:
+          parsed.settings.videoSectionDescription ??
+          defaults.videoSectionDescription,
+        videoSectionHighlights:
+          parsed.settings.videoSectionHighlights ??
+          defaults.videoSectionHighlights,
+        videoSectionCtaLabel:
+          parsed.settings.videoSectionCtaLabel ?? defaults.videoSectionCtaLabel,
+        videoSectionCtaUrl:
+          parsed.settings.videoSectionCtaUrl ?? defaults.videoSectionCtaUrl,
+      };
+      mutated = true;
+    }
+    if (mutated) {
       writeLocalDbFile(parsed);
     }
     return parsed;

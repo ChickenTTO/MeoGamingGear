@@ -88,8 +88,25 @@ async function runSchemaAndSeed(): Promise<void> {
       zalo_url TEXT NOT NULL,
       drive_root_url TEXT NOT NULL,
       show_stock_count BOOLEAN NOT NULL DEFAULT TRUE,
+      video_section_visible BOOLEAN NOT NULL DEFAULT TRUE,
+      video_section_url TEXT NOT NULL DEFAULT '/videos/showcase-demo.mp4',
+      video_section_kicker TEXT NOT NULL DEFAULT 'VIDEO GIỚI THIỆU',
+      video_section_title TEXT NOT NULL DEFAULT 'Trải nghiệm thực tế cùng Mèo Gaming Gear.',
+      video_section_description TEXT NOT NULL DEFAULT '',
+      video_section_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+      video_section_cta_label TEXT NOT NULL DEFAULT 'Khám phá sản phẩm',
+      video_section_cta_url TEXT NOT NULL DEFAULT '#san-pham',
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_visible BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_url TEXT NOT NULL DEFAULT '/videos/showcase-demo.mp4';
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_kicker TEXT NOT NULL DEFAULT 'VIDEO GIỚI THIỆU';
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_title TEXT NOT NULL DEFAULT 'Trải nghiệm thực tế cùng Mèo Gaming Gear.';
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_description TEXT NOT NULL DEFAULT '';
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_highlights JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_cta_label TEXT NOT NULL DEFAULT 'Khám phá sản phẩm';
+    ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS video_section_cta_url TEXT NOT NULL DEFAULT '#san-pham';
 
     CREATE TABLE IF NOT EXISTS categories (
       id TEXT PRIMARY KEY,
@@ -192,10 +209,14 @@ async function runSchemaAndSeed(): Promise<void> {
           id, name, slogan, hero_statement, hero_subtitle, hero_product_id,
           hero_price_label, shop_description, logo_path, address, hotline_display,
           email, shopee_url, shopee_handle, tiktok_url, tiktok_handle,
-          facebook_url, facebook_handle, zalo_url, drive_root_url, show_stock_count
+          facebook_url, facebook_handle, zalo_url, drive_root_url, show_stock_count,
+          video_section_visible, video_section_url, video_section_kicker,
+          video_section_title, video_section_description, video_section_highlights,
+          video_section_cta_label, video_section_cta_url
         ) VALUES (
           'default', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-          $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
+          $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+          $21, $22, $23, $24, $25, $26::jsonb, $27, $28
         ) ON CONFLICT (id) DO NOTHING`,
         [
           s.name,
@@ -218,6 +239,14 @@ async function runSchemaAndSeed(): Promise<void> {
           s.zaloUrl,
           s.driveRootUrl,
           s.showStockCount,
+          s.videoSectionVisible,
+          s.videoSectionUrl,
+          s.videoSectionKicker,
+          s.videoSectionTitle,
+          s.videoSectionDescription,
+          JSON.stringify(s.videoSectionHighlights),
+          s.videoSectionCtaLabel,
+          s.videoSectionCtaUrl,
         ]
       );
 
@@ -318,7 +347,7 @@ async function runSchemaAndSeed(): Promise<void> {
       }
 
       await client.query(
-        `INSERT INTO app_meta (key, value) VALUES ('seeded_v1', 'true')
+        `INSERT INTO app_meta (key, value) VALUES ('seeded_v1', 'true'), ('video_showcase_migrated_v1', 'true')
          ON CONFLICT (key) DO NOTHING`
       );
       await client.query("COMMIT");
@@ -340,6 +369,43 @@ async function runSchemaAndSeed(): Promise<void> {
          VALUES ($1, $2, $3, NOW())
          ON CONFLICT (id) DO NOTHING`,
         [admin.id, admin.username, admin.passwordHash]
+      );
+    }
+
+    // One-time migration: populate default demo video & Vietnamese intro copy on existing DBs
+    const videoMigRes = await pool.query<{ value: string }>(
+      "SELECT value FROM app_meta WHERE key = 'video_showcase_migrated_v1'"
+    );
+    if (videoMigRes.rowCount === 0) {
+      const defaults = buildSeedSettings();
+      await pool.query(
+        `UPDATE site_settings
+         SET
+           video_section_visible = $1,
+           video_section_url = $2,
+           video_section_kicker = $3,
+           video_section_title = $4,
+           video_section_description = $5,
+           video_section_highlights = $6::jsonb,
+           video_section_cta_label = $7,
+           video_section_cta_url = $8,
+           updated_at = NOW()
+         WHERE id = 'default'
+           AND (video_section_description = '' OR video_section_description IS NULL)`,
+        [
+          defaults.videoSectionVisible,
+          defaults.videoSectionUrl,
+          defaults.videoSectionKicker,
+          defaults.videoSectionTitle,
+          defaults.videoSectionDescription,
+          JSON.stringify(defaults.videoSectionHighlights),
+          defaults.videoSectionCtaLabel,
+          defaults.videoSectionCtaUrl,
+        ]
+      );
+      await pool.query(
+        `INSERT INTO app_meta (key, value) VALUES ('video_showcase_migrated_v1', 'true')
+         ON CONFLICT (key) DO NOTHING`
       );
     }
   }
@@ -419,6 +485,19 @@ function mapSettingsRow(row: Record<string, unknown>): SiteSettingsRecord {
     zaloUrl: String(row.zalo_url),
     driveRootUrl: String(row.drive_root_url),
     showStockCount: Boolean(row.show_stock_count),
+    videoSectionVisible:
+      row.video_section_visible === undefined
+        ? true
+        : Boolean(row.video_section_visible),
+    videoSectionUrl: String(row.video_section_url ?? ""),
+    videoSectionKicker: String(row.video_section_kicker ?? ""),
+    videoSectionTitle: String(row.video_section_title ?? ""),
+    videoSectionDescription: String(row.video_section_description ?? ""),
+    videoSectionHighlights: Array.isArray(row.video_section_highlights)
+      ? row.video_section_highlights.map(String)
+      : [],
+    videoSectionCtaLabel: String(row.video_section_cta_label ?? ""),
+    videoSectionCtaUrl: String(row.video_section_cta_url ?? ""),
     updatedAt: row.updated_at ? new Date(String(row.updated_at)).toISOString() : undefined,
   };
 }
@@ -891,10 +970,14 @@ export const postgresStore = {
         id, name, slogan, hero_statement, hero_subtitle, hero_product_id,
         hero_price_label, shop_description, logo_path, address, hotline_display,
         email, shopee_url, shopee_handle, tiktok_url, tiktok_handle,
-        facebook_url, facebook_handle, zalo_url, drive_root_url, show_stock_count, updated_at
+        facebook_url, facebook_handle, zalo_url, drive_root_url, show_stock_count,
+        video_section_visible, video_section_url, video_section_kicker,
+        video_section_title, video_section_description, video_section_highlights,
+        video_section_cta_label, video_section_cta_url, updated_at
       ) VALUES (
         'default', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW()
+        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+        $21, $22, $23, $24, $25, $26::jsonb, $27, $28, NOW()
       )
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
@@ -917,6 +1000,14 @@ export const postgresStore = {
         zalo_url = EXCLUDED.zalo_url,
         drive_root_url = EXCLUDED.drive_root_url,
         show_stock_count = EXCLUDED.show_stock_count,
+        video_section_visible = EXCLUDED.video_section_visible,
+        video_section_url = EXCLUDED.video_section_url,
+        video_section_kicker = EXCLUDED.video_section_kicker,
+        video_section_title = EXCLUDED.video_section_title,
+        video_section_description = EXCLUDED.video_section_description,
+        video_section_highlights = EXCLUDED.video_section_highlights,
+        video_section_cta_label = EXCLUDED.video_section_cta_label,
+        video_section_cta_url = EXCLUDED.video_section_cta_url,
         updated_at = NOW()
       RETURNING *`,
       [
@@ -940,6 +1031,14 @@ export const postgresStore = {
         s.zaloUrl,
         s.driveRootUrl,
         s.showStockCount,
+        s.videoSectionVisible,
+        s.videoSectionUrl,
+        s.videoSectionKicker,
+        s.videoSectionTitle,
+        s.videoSectionDescription,
+        JSON.stringify(s.videoSectionHighlights ?? []),
+        s.videoSectionCtaLabel,
+        s.videoSectionCtaUrl,
       ]
     );
     return mapSettingsRow(res.rows[0]);

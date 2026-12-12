@@ -113,3 +113,155 @@ export async function uploadImageFile(file: File): Promise<UploadResult> {
     storage: "local-uploads",
   };
 }
+
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB (Cloudinary free tier video limit)
+const ALLOWED_VIDEO_MIME_TYPES = new Map<string, string>([
+  ["video/mp4", "mp4"],
+  ["video/webm", "webm"],
+  ["video/quicktime", "mov"],
+  ["video/ogg", "ogg"],
+]);
+const ALLOWED_VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov", "ogg"]);
+
+function resolveVideoExtension(file: File): string | null {
+  const fromMime = ALLOWED_VIDEO_MIME_TYPES.get(file.type.toLowerCase());
+  if (fromMime) return fromMime;
+  const extMatch = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+  if (extMatch && ALLOWED_VIDEO_EXTENSIONS.has(extMatch[1])) {
+    return extMatch[1];
+  }
+  return null;
+}
+
+export function optimizeCloudinaryVideoUrl(secureUrl: string): string {
+  if (!secureUrl.includes("/video/upload/")) return secureUrl;
+  if (secureUrl.includes("/video/upload/q_auto")) return secureUrl;
+  return secureUrl.replace("/video/upload/", "/video/upload/q_auto/");
+}
+
+export type VideoUploadTarget =
+  | {
+      mode: "cloudinary-direct";
+      uploadUrl: string;
+      cloudName: string;
+      apiKey: string;
+      timestamp: number;
+      folder: string;
+      signature: string;
+    }
+  | {
+      mode: "local-api";
+      uploadUrl: string;
+    };
+
+export function createVideoUploadTarget(): VideoUploadTarget {
+  if (isCloudinaryConfigured()) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME!.trim();
+    const apiKey = process.env.CLOUDINARY_API_KEY!.trim();
+    const apiSecret = process.env.CLOUDINARY_API_SECRET!.trim();
+    const baseFolder = (process.env.CLOUDINARY_FOLDER || "meo-gaming-gear").trim();
+    const folder = `${baseFolder}/videos`;
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+    const signature = crypto
+      .createHash("sha1")
+      .update(`${paramsToSign}${apiSecret}`)
+      .digest("hex");
+
+    return {
+      mode: "cloudinary-direct",
+      uploadUrl: `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/video/upload`,
+      cloudName,
+      apiKey,
+      timestamp,
+      folder,
+      signature,
+    };
+  }
+
+  if (isVercelReadOnlyRuntime()) {
+    throw new Error(
+      "Chưa cấu hình Cloudinary trên Vercel (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET). Bạn có thể điền biến môi trường Cloudinary hoặc dán link video MP4/WebM trực tiếp."
+    );
+  }
+
+  return {
+    mode: "local-api",
+    uploadUrl: "/api/admin/upload-video",
+  };
+}
+
+export async function uploadVideoFile(file: File): Promise<UploadResult> {
+  if (!file || file.size === 0) {
+    throw new Error("Vui lòng chọn một tệp video hợp lệ.");
+  }
+
+  if (file.size > MAX_VIDEO_BYTES) {
+    throw new Error(
+      "Video vượt quá dung lượng tối đa 100MB. Vui lòng nén nhẹ hơn hoặc dán link video trực tiếp."
+    );
+  }
+
+  const ext = resolveVideoExtension(file);
+  if (!ext) {
+    throw new Error("Chỉ hỗ trợ định dạng video MP4, WebM, MOV hoặc OGG.");
+  }
+
+  if (isCloudinaryConfigured()) {
+    const target = createVideoUploadTarget();
+    if (target.mode === "cloudinary-direct") {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("api_key", target.apiKey);
+      formData.append("timestamp", String(target.timestamp));
+      formData.append("folder", target.folder);
+      formData.append("signature", target.signature);
+
+      const response = await fetch(target.uploadUrl, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = (await response.json()) as {
+        secure_url?: string;
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !data.secure_url) {
+        throw new Error(
+          data.error?.message ||
+            "Upload video lên Cloudinary thất bại. Kiểm tra lại API key."
+        );
+      }
+
+      return {
+        url: optimizeCloudinaryVideoUrl(data.secure_url),
+        storage: "cloudinary",
+      };
+    }
+  }
+
+  if (isVercelReadOnlyRuntime()) {
+    throw new Error(
+      "Chưa cấu hình Cloudinary trên Vercel. Vui lòng cấu hình Cloudinary hoặc dán link video trực tiếp."
+    );
+  }
+
+  const uploadsDir = path.join(process.cwd(), "public", "uploads", "videos");
+  await fs.mkdir(uploadsDir, { recursive: true });
+
+  const baseName =
+    slugifyVietnamese(file.name.replace(/\.[^.]+$/, "")) || "video";
+  const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+  const fileName = `${uniqueSuffix}-${baseName}.${ext}`;
+  const fullPath = path.join(uploadsDir, fileName);
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  await fs.writeFile(fullPath, buffer);
+
+  return {
+    url: `/uploads/videos/${fileName}`,
+    storage: "local-uploads",
+  };
+}

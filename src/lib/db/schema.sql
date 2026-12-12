@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS site_settings (
   zalo_url TEXT NOT NULL,
   drive_root_url TEXT NOT NULL,
   show_stock_count BOOLEAN NOT NULL DEFAULT TRUE,
+  video_section_visible BOOLEAN NOT NULL DEFAULT TRUE,
+  video_section_url TEXT NOT NULL DEFAULT '/videos/showcase-demo.mp4',
+  video_section_kicker TEXT NOT NULL DEFAULT 'VIDEO GIỚI THIỆU',
+  video_section_title TEXT NOT NULL DEFAULT 'Trải nghiệm thực tế cùng Mèo Gaming Gear.',
+  video_section_description TEXT NOT NULL DEFAULT '',
+  video_section_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+  video_section_cta_label TEXT NOT NULL DEFAULT 'Khám phá sản phẩm',
+  video_section_cta_url TEXT NOT NULL DEFAULT '#san-pham',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

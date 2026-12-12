@@ -57,6 +57,19 @@ export function buildSeedSettings(): SiteSettingsRecord {
     zaloUrl: BRAND_INFO.channels.zalo,
     driveRootUrl: DRIVE_ROOT_URL,
     showStockCount: true,
+    videoSectionVisible: true,
+    videoSectionUrl: "/videos/showcase-demo.mp4",
+    videoSectionKicker: "VIDEO GIỚI THIỆU",
+    videoSectionTitle: "Trải nghiệm thực tế cùng Mèo Gaming Gear.",
+    videoSectionDescription:
+      "Mỗi sản phẩm tại Mèo Gaming Gear đều được kiểm tra kỹ cảm giác gõ, độ phản hồi và độ hoàn thiện trước khi giao đến tay anh em game thủ.\n\nTừ bàn phím cơ, bàn phím Hall Effect Rapid Trigger cho đến chuột gaming siêu nhẹ — tất cả đều có sẵn để trải nghiệm và hỗ trợ tư vấn, cài đặt tận tâm.",
+    videoSectionHighlights: [
+      "Trải nghiệm thực tế cảm giác gõ & độ phản hồi",
+      "Kiểm tra kỹ ngoại quan & chức năng trước khi giao",
+      "Tư vấn chọn gear chuẩn nhu cầu, hỗ trợ Driver trọn đời",
+    ],
+    videoSectionCtaLabel: "Khám phá sản phẩm",
+    videoSectionCtaUrl: "#san-pham",
     updatedAt: new Date().toISOString(),
   };
 }
